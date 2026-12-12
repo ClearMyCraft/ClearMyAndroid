@@ -125,9 +125,13 @@ class ExclusionSpaceLensAndAppsTest {
         assertTrue(snap.smartCareItems.isNotEmpty())
         assertTrue(snap.declutterItems.isNotEmpty())
         assertTrue(snap.installedApps.size >= 6)
+        assertTrue(snap.webApks.isNotEmpty())
+        assertTrue(snap.adwareSuspects.isNotEmpty())
+        assertTrue(snap.recentPopupTimeline.isNotEmpty())
+        assertTrue(DemoRepository.initialPushAuditRecords().isNotEmpty())
         assertTrue(snap.spaceRoot.children.isNotEmpty())
 
-        val dupOriginals = snap.declutterItems.filter { it.badge == "Original (Kept)" }
+        val dupOriginals = snap.declutterItems.filter { it.badge == "Original (Kept)" || it.badge == "Best Shot (Kept)" }
         assertFalse(dupOriginals.isEmpty())
         assertTrue(dupOriginals.all { !it.checkedByDefault })
     }

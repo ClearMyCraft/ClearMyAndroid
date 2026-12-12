@@ -50,14 +50,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val photoPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent()
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.inspectSelectedPhoto(uri)
+                }
+            }
+
             LaunchedEffect(forceDemo) {
                 viewModel.applyLaunchIntent(forceDemo = forceDemo)
             }
 
-            ClearMyAndroidTheme(section = state.activeSection) {
+            ClearMyAndroidTheme(
+                section = state.activeSection,
+                vaultSubTab = state.activeVaultSubTab
+            ) {
                 ClearMyAppScreen(
                     state = state,
                     onSelectSection = viewModel::selectSection,
+                    onSelectShieldSubTab = viewModel::selectShieldSubTab,
+                    onSelectVaultSubTab = viewModel::selectVaultSubTab,
+                    onOpenTrashDirectly = viewModel::openTrashDirectly,
                     onRunScan = viewModel::runScan,
                     onRequestStorageAccess = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -75,7 +89,43 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     },
+                    onEnableNotificationShield = {
+                        runCatching {
+                            startActivity(AndroidPlatformAdapters.notificationListenerSettingsIntent())
+                        }
+                    },
+                    onGrantUsageAccess = {
+                        runCatching {
+                            startActivity(AndroidPlatformAdapters.usageAccessSettingsIntent())
+                        }
+                    },
                     onToggleDemoMode = viewModel::setDemoMode,
+                    onToggleAutoSilenceScareware = viewModel::setAutoSilenceScareware,
+                    onTogglePushSiteMute = viewModel::togglePushSiteMute,
+                    onInvokePushUnsubscribe = viewModel::invokeNativeUnsubscribe,
+                    onOpenWebsiteChannelKillSwitch = { browserPkg, channelId ->
+                        runCatching {
+                            startActivity(
+                                AndroidPlatformAdapters.websiteChannelKillSwitchIntent(
+                                    context = this@MainActivity,
+                                    browserPackage = browserPkg,
+                                    channelId = channelId
+                                )
+                            )
+                        }
+                    },
+                    onPickPhotoForExifScrub = {
+                        runCatching { photoPickerLauncher.launch("image/*") }
+                    },
+                    onSimulateDemoPhotoScrub = viewModel::simulateDemoPhotoScrub,
+                    onScrubAndShareCurrentPhoto = {
+                        viewModel.scrubInspectedPhotoAndBuildChooser { chooser ->
+                            runCatching { startActivity(chooser) }
+                        }
+                    },
+                    onSanitizeClipboard = viewModel::sanitizeSystemClipboard,
+                    onSanitizeCustomUrl = viewModel::sanitizeCustomText,
+                    onWipeClipboard = viewModel::wipeSystemClipboard,
                     onToggleCategoryFilter = viewModel::toggleCategoryFilter,
                     onSearchQueryChange = viewModel::setSearchQuery,
                     onToggleItemChecked = viewModel::toggleItemChecked,

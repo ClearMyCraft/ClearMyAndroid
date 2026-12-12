@@ -1,17 +1,23 @@
 package com.clearmycraft.clearmyandroid.core.demo
 
+import com.clearmycraft.clearmyandroid.core.model.AdwareSuspectEntry
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.ForegroundPopupEvent
 import com.clearmycraft.clearmyandroid.core.model.InstalledAppEntry
+import com.clearmycraft.clearmyandroid.core.model.MessagingMediaBucket
+import com.clearmycraft.clearmyandroid.core.model.PushRiskSeverity
+import com.clearmycraft.clearmyandroid.core.model.PushSiteAuditRecord
 import com.clearmycraft.clearmyandroid.core.model.QuarantineEntry
 import com.clearmycraft.clearmyandroid.core.model.ScanSnapshot
 import com.clearmycraft.clearmyandroid.core.model.SpaceNode
 import com.clearmycraft.clearmyandroid.core.model.StorageOverview
+import com.clearmycraft.clearmyandroid.core.model.WebApkEntry
 
 /**
- * Synthetic showcase dataset modeling a 256 GB Pixel / Galaxy phone so users and CI reviewers
- * can explore every Smart Care, CorpseFinder, Declutter, Space Lens, Apps, and Trash workflow
- * safely with zero real disk reads or writes.
+ * Synthetic showcase dataset modeling a 256 GB Android phone so users and CI reviewers
+ * can explore Smart Care, Scam Push & Pop-Up Shield, CorpseFinder, Deep Messaging Cleaner,
+ * Perceptual Photo Declutter, Space Lens, Apps, and Trash safely with zero real disk writes.
  */
 object DemoRepository {
 
@@ -47,9 +53,9 @@ object DemoRepository {
             ),
             CleanupItem(
                 id = "demo-apk-3",
-                path = "/storage/emulated/0/Apk/GenshinImpact_Bundle_v5.1.xapk",
-                title = "GenshinImpact_Bundle_v5.1.xapk (XAPK)",
-                subtitle = "Apk/GenshinImpact_Bundle_v5.1.xapk · Standalone APK",
+                path = "/storage/emulated/0/Apk/OpenWorld_AssetBundle_v5.1.xapk",
+                title = "OpenWorld_AssetBundle_v5.1.xapk (XAPK)",
+                subtitle = "Apk/OpenWorld_AssetBundle_v5.1.xapk · Standalone APK",
                 category = CleanupCategory.ORPHANED_APKS,
                 sizeBytes = 612L * MB,
                 lastModifiedEpochMs = nowMs - 45L * 86_400_000L,
@@ -204,6 +210,107 @@ object DemoRepository {
                 sha256Hex = "9f4c2a1e84b019c3d41e78a91b2201ff8821cc42771a0e55d99124ab881c4401"
             ),
 
+            // Perceptual 64-bit dHash Similar / Burst Photos (Sharpest best shot preserved!)
+            CleanupItem(
+                id = "demo-burst-best-1",
+                path = "/storage/emulated/0/DCIM/Camera/PXL_20261103_Portrait_02.jpg",
+                title = "PXL_20261103_Portrait_02.jpg",
+                subtitle = "DCIM/Camera · dHash a47c19e2 · Sharpness 218 (Best shot preserved)",
+                category = CleanupCategory.SIMILAR_BURSTS,
+                sizeBytes = 9L * MB,
+                lastModifiedEpochMs = nowMs - 6L * 86_400_000L,
+                checkedByDefault = false,
+                badge = "Best Shot (Kept)",
+                duplicateGroupId = "burst-a47c19e2"
+            ),
+            CleanupItem(
+                id = "demo-burst-alt-1a",
+                path = "/storage/emulated/0/DCIM/Camera/PXL_20261103_Portrait_01.jpg",
+                title = "PXL_20261103_Portrait_01.jpg",
+                subtitle = "DCIM/Camera · Similar to Portrait_02.jpg (dHash Δ3 · Sharpness 94)",
+                category = CleanupCategory.SIMILAR_BURSTS,
+                sizeBytes = 8L * MB,
+                lastModifiedEpochMs = nowMs - 6L * 86_400_000L,
+                checkedByDefault = true,
+                badge = "Similar Burst",
+                duplicateGroupId = "burst-a47c19e2"
+            ),
+            CleanupItem(
+                id = "demo-burst-alt-1b",
+                path = "/storage/emulated/0/DCIM/Camera/PXL_20261103_Portrait_03.jpg",
+                title = "PXL_20261103_Portrait_03.jpg",
+                subtitle = "DCIM/Camera · Similar to Portrait_02.jpg (dHash Δ5 · Sharpness 62)",
+                category = CleanupCategory.SIMILAR_BURSTS,
+                sizeBytes = 8L * MB,
+                lastModifiedEpochMs = nowMs - 6L * 86_400_000L,
+                checkedByDefault = true,
+                badge = "Similar Burst",
+                duplicateGroupId = "burst-a47c19e2"
+            ),
+
+            // 2D Laplacian Blurry Photos
+            CleanupItem(
+                id = "demo-blur-1",
+                path = "/storage/emulated/0/DCIM/Camera/PXL_20261029_NightStreet_Blur.jpg",
+                title = "PXL_20261029_NightStreet_Blur.jpg",
+                subtitle = "DCIM/Camera · Low Laplacian sharpness (14.2)",
+                category = CleanupCategory.BLURRY_PHOTOS,
+                sizeBytes = 11L * MB,
+                lastModifiedEpochMs = nowMs - 10L * 86_400_000L,
+                checkedByDefault = false,
+                badge = "Blurry Photo"
+            ),
+
+            // Messaging Media Deep Cleaner (Sent copies & hidden .Statuses safe checked, received photos untouched!)
+            CleanupItem(
+                id = "demo-msg-sent-vid",
+                path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent",
+                title = "WhatsApp · Sent Videos",
+                subtitle = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent · 96 files",
+                category = CleanupCategory.MESSAGING_MEDIA,
+                sizeBytes = 1_140L * MB,
+                lastModifiedEpochMs = nowMs - 2L * 86_400_000L,
+                isDirectory = true,
+                checkedByDefault = true,
+                badge = MessagingMediaBucket.SENT_COPIES.label
+            ),
+            CleanupItem(
+                id = "demo-msg-statuses",
+                path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/.Statuses",
+                title = "WhatsApp · Hidden .Statuses Cache",
+                subtitle = "Android/media/com.whatsapp/WhatsApp/Media/.Statuses · 184 files",
+                category = CleanupCategory.MESSAGING_MEDIA,
+                sizeBytes = 368L * MB,
+                lastModifiedEpochMs = nowMs - 1L * 86_400_000L,
+                isDirectory = true,
+                checkedByDefault = true,
+                badge = MessagingMediaBucket.HIDDEN_STATUSES.label
+            ),
+            CleanupItem(
+                id = "demo-msg-sent-img",
+                path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent",
+                title = "WhatsApp · Sent Images",
+                subtitle = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent · 412 files",
+                category = CleanupCategory.MESSAGING_MEDIA,
+                sizeBytes = 294L * MB,
+                lastModifiedEpochMs = nowMs - 3L * 86_400_000L,
+                isDirectory = true,
+                checkedByDefault = true,
+                badge = MessagingMediaBucket.SENT_COPIES.label
+            ),
+            CleanupItem(
+                id = "demo-msg-voice",
+                path = "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Audio",
+                title = "Telegram · Audio & Voice Notes",
+                subtitle = "Android/media/org.telegram.messenger/Telegram/Telegram Audio · 230 files",
+                category = CleanupCategory.MESSAGING_MEDIA,
+                sizeBytes = 418L * MB,
+                lastModifiedEpochMs = nowMs - 4L * 86_400_000L,
+                isDirectory = true,
+                checkedByDefault = false,
+                badge = MessagingMediaBucket.VOICE_NOTES.label
+            ),
+
             // Large Videos (100 MB+)
             CleanupItem(
                 id = "demo-vid-1",
@@ -216,19 +323,19 @@ object DemoRepository {
                 checkedByDefault = false,
                 badge = "100 MB+ Video"
             ),
-            CleanupItem(
-                id = "demo-vid-2",
-                path = "/storage/emulated/0/Movies/ScreenRecorder_Gameplay_1440p.mp4",
-                title = "ScreenRecorder_Gameplay_1440p.mp4",
-                subtitle = "Movies/ScreenRecorder_Gameplay_1440p.mp4 · 1.18 GB video",
-                category = CleanupCategory.LARGE_VIDEOS,
-                sizeBytes = 1_208L * MB,
-                lastModifiedEpochMs = nowMs - 15L * 86_400_000L,
-                checkedByDefault = false,
-                badge = "100 MB+ Video"
-            ),
 
-            // Old Screenshots
+            // Screenshots & Screen Recordings
+            CleanupItem(
+                id = "demo-shot-rec",
+                path = "/storage/emulated/0/Movies/Screen recordings/Screen_recording_20261015_Demo.mp4",
+                title = "Screen_recording_20261015_Demo.mp4",
+                subtitle = "Movies/Screen recordings/Screen_recording_20261015_Demo.mp4",
+                category = CleanupCategory.SCREENSHOTS,
+                sizeBytes = 312L * MB,
+                lastModifiedEpochMs = nowMs - 22L * 86_400_000L,
+                checkedByDefault = false,
+                badge = "Screen Recording"
+            ),
             CleanupItem(
                 id = "demo-shot-1",
                 path = "/storage/emulated/0/Pictures/Screenshots/Screenshot_20260711-BoardingPass.png",
@@ -239,43 +346,6 @@ object DemoRepository {
                 lastModifiedEpochMs = nowMs - 75L * 86_400_000L,
                 checkedByDefault = false,
                 badge = "Old Screenshot"
-            ),
-            CleanupItem(
-                id = "demo-shot-2",
-                path = "/storage/emulated/0/Pictures/Screenshots/Screenshot_20260819-ReceiptOrder.png",
-                title = "Screenshot_20260819-ReceiptOrder.png",
-                subtitle = "Pictures/Screenshots/Screenshot_20260819-ReceiptOrder.png",
-                category = CleanupCategory.SCREENSHOTS,
-                sizeBytes = 6L * MB,
-                lastModifiedEpochMs = nowMs - 48L * 86_400_000L,
-                checkedByDefault = false,
-                badge = "Old Screenshot"
-            ),
-
-            // Messaging Media Clutter
-            CleanupItem(
-                id = "demo-msg-1",
-                path = "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Video",
-                title = "Telegram Video Cache",
-                subtitle = "Android/media/org.telegram.messenger/Telegram/Telegram Video · 318 media files",
-                category = CleanupCategory.MESSAGING_MEDIA,
-                sizeBytes = 3_180L * MB,
-                lastModifiedEpochMs = nowMs - 1L * 86_400_000L,
-                isDirectory = true,
-                checkedByDefault = false,
-                badge = "Telegram"
-            ),
-            CleanupItem(
-                id = "demo-msg-2",
-                path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video",
-                title = "WhatsApp Video",
-                subtitle = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video · 264 media files",
-                category = CleanupCategory.MESSAGING_MEDIA,
-                sizeBytes = 1_940L * MB,
-                lastModifiedEpochMs = nowMs - 2L * 86_400_000L,
-                isDirectory = true,
-                checkedByDefault = false,
-                badge = "WhatsApp"
             )
         )
 
@@ -314,7 +384,7 @@ object DemoRepository {
                             children = listOf(
                                 SpaceNode("org.telegram.messenger", "/storage/emulated/0/Android/media/org.telegram.messenger", 8_420L * MB, true, 2_190),
                                 SpaceNode("com.whatsapp", "/storage/emulated/0/Android/media/com.whatsapp", 7_110L * MB, true, 3_420),
-                                SpaceNode("com.activision.callofduty.shooter", "/storage/emulated/0/Android/media/com.activision.callofduty.shooter", 2_840L * MB, true, 342),
+                                SpaceNode("com.activision.callofduty.shooter", "/storage/emulated/0/Android/media/com.activision.callofduty.shooter", 3_284L * MB, true, 342),
                                 SpaceNode("com.instagram.android", "/storage/emulated/0/Android/media/com.instagram.android", 1_890L * MB, true, 210),
                                 SpaceNode("com.lemon.lvoverseas", "/storage/emulated/0/Android/media/com.lemon.lvoverseas", 1_420L * MB, true, 94)
                             )
@@ -329,7 +399,7 @@ object DemoRepository {
                     itemCount = 148,
                     children = listOf(
                         SpaceNode("OfflineCinema", "/storage/emulated/0/Movies/OfflineCinema", 11_400L * MB, true, 14),
-                        SpaceNode("ScreenRecorder", "/storage/emulated/0/Movies/ScreenRecorder", 5_180L * MB, true, 39),
+                        SpaceNode("Screen recordings", "/storage/emulated/0/Movies/Screen recordings", 5_180L * MB, true, 39),
                         SpaceNode("TikTok", "/storage/emulated/0/Movies/TikTok", 690L * MB, true, 47)
                     )
                 ),
@@ -342,7 +412,7 @@ object DemoRepository {
                     children = listOf(
                         SpaceNode("OfflineMaps_Europe.mbtiles", "/storage/emulated/0/Download/OfflineMaps_Europe.mbtiles", 3_840L * MB, false, 1),
                         SpaceNode("ArchiveBackups", "/storage/emulated/0/Download/ArchiveBackups", 2_920L * MB, true, 44),
-                        SpaceNode("GenshinImpact_Bundle_v5.1.xapk", "/storage/emulated/0/Download/GenshinImpact_Bundle_v5.1.xapk", 612L * MB, false, 1),
+                        SpaceNode("OpenWorld_AssetBundle_v5.1.xapk", "/storage/emulated/0/Download/OpenWorld_AssetBundle_v5.1.xapk", 612L * MB, false, 1),
                         SpaceNode("PXL_20260814_Sunset_4K (1).mp4", "/storage/emulated/0/Download/PXL_20260814_Sunset_4K (1).mp4", 428L * MB, false, 1)
                     )
                 ),
@@ -354,7 +424,7 @@ object DemoRepository {
                     itemCount = 2_490,
                     children = listOf(
                         SpaceNode("Screenshots", "/storage/emulated/0/Pictures/Screenshots", 2_640L * MB, true, 648),
-                        SpaceNode("Lightroom", "/storage/emulated/0/Pictures/Lightroom", 2_376L * MB, true, 202),
+                        SpaceNode("EditedRAW", "/storage/emulated/0/Pictures/EditedRAW", 2_376L * MB, true, 202),
                         SpaceNode(".thumbnails", "/storage/emulated/0/Pictures/.thumbnails", 384L * MB, true, 1_640)
                     )
                 ),
@@ -410,14 +480,6 @@ object DemoRepository {
                 lastUpdatedEpochMs = nowMs - 8L * 86_400_000L
             ),
             InstalledAppEntry(
-                packageName = "com.adobe.lrmobile",
-                label = "Adobe Lightroom",
-                versionName = "10.1.2",
-                apkSizeBytes = 218L * MB,
-                sharedMediaBytes = 310L * MB,
-                lastUpdatedEpochMs = nowMs - 11L * 86_400_000L
-            ),
-            InstalledAppEntry(
                 packageName = "org.mozilla.firefox",
                 label = "Firefox Browser",
                 versionName = "135.0.1",
@@ -435,11 +497,91 @@ object DemoRepository {
             )
         )
 
+        val webApks = listOf(
+            WebApkEntry(
+                packageName = "org.chromium.webapk.a91f4c0283d1",
+                label = "System Security Alert",
+                boundOriginUrl = "https://device-protection-renew.top/pwa-alert",
+                originDomain = "device-protection-renew.top",
+                hostBrowserPackage = "com.android.chrome",
+                apkSizeBytes = 480L * 1024L,
+                installedAtEpochMs = nowMs - 4L * 86_400_000L,
+                riskScore = 94,
+                severity = PushRiskSeverity.CRITICAL_SCAREWARE,
+                riskReasons = listOf(
+                    "Scareware threat lure (\"security alert\")",
+                    "High-abuse push domain TLD (.top)"
+                )
+            )
+        )
+
+        val adwareSuspects = listOf(
+            AdwareSuspectEntry(
+                packageName = "com.flash.torch.overlay.helper",
+                displayLabel = "[Unnamed APK · com.flash.torch.overlay.helper]",
+                hasBlankOrInvisibleLabel = true,
+                hasLauncherIcon = false,
+                canDrawOverlays = true,
+                usesFullScreenIntent = true,
+                isDeviceAdmin = false,
+                isSideloaded = true,
+                installerPackage = null,
+                riskScore = 100,
+                riskReasons = listOf(
+                    "Blank or invisible app name",
+                    "Hidden from app drawer (no launcher icon)",
+                    "Active Draw-Over-Apps pop-up permission",
+                    "Full-screen lock-screen pop-up intent",
+                    "Sideloaded outside verified app stores"
+                ),
+                apkSizeBytes = 19L * MB
+            ),
+            AdwareSuspectEntry(
+                packageName = "com.quickdoc.floating.toolbar",
+                displayLabel = "QuickDoc Floating Bar",
+                hasBlankOrInvisibleLabel = false,
+                hasLauncherIcon = true,
+                canDrawOverlays = true,
+                usesFullScreenIntent = false,
+                isDeviceAdmin = false,
+                isSideloaded = true,
+                installerPackage = "com.android.packageinstaller",
+                riskScore = 50,
+                riskReasons = listOf(
+                    "Active Draw-Over-Apps pop-up permission",
+                    "Sideloaded outside verified app stores"
+                ),
+                apkSizeBytes = 34L * MB
+            )
+        )
+
+        val recentPopupTimeline = listOf(
+            ForegroundPopupEvent(
+                packageName = "com.flash.torch.overlay.helper",
+                appLabel = "[Unnamed APK · com.flash.torch.overlay.helper]",
+                className = "com.adsdk.interstitial.FullScreenAdActivity",
+                timestampEpochMs = nowMs - 95_000L,
+                riskScore = 100,
+                riskBadges = listOf("Blank or invisible app name", "Hidden from app drawer")
+            ),
+            ForegroundPopupEvent(
+                packageName = "com.quickdoc.floating.toolbar",
+                appLabel = "QuickDoc Floating Bar",
+                className = "com.quickdoc.overlay.PopupPromptActivity",
+                timestampEpochMs = nowMs - 11L * 60_000L,
+                riskScore = 50,
+                riskBadges = listOf("Active Draw-Over-Apps pop-up permission")
+            )
+        )
+
         return ScanSnapshot(
             smartCareItems = smartCareItems,
             declutterItems = declutterItems,
             spaceRoot = spaceRoot,
             installedApps = installedApps,
+            webApks = webApks,
+            adwareSuspects = adwareSuspects,
+            recentPopupTimeline = recentPopupTimeline,
             storageOverview = StorageOverview(
                 totalBytes = 256L * GB,
                 usedBytes = 184L * GB + 600L * MB,
@@ -449,6 +591,71 @@ object DemoRepository {
             isDemoMode = true
         )
     }
+
+    fun initialPushAuditRecords(nowMs: Long = System.currentTimeMillis()): List<PushSiteAuditRecord> = listOf(
+        PushSiteAuditRecord(
+            id = "com.android.chrome|captcha-security-check.xyz",
+            domain = "captcha-security-check.xyz",
+            browserPackage = "com.android.chrome",
+            browserName = "Chrome",
+            channelId = "web:https://captcha-security-check.xyz:443;1728400100",
+            pushCount = 14,
+            blockedCount = 13,
+            riskScore = 100,
+            severity = PushRiskSeverity.CRITICAL_SCAREWARE,
+            reasons = listOf(
+                "Scareware threat lure (\"virus\")",
+                "High-abuse push domain TLD (.xyz)",
+                "Aggressive push spam (14 notifications)"
+            ),
+            lastTitle = "CRITICAL: 3 Virus Threats Detected!",
+            lastBody = "System warning: tap immediately to activate device protection.",
+            lastSeenEpochMs = nowMs - 4L * 60_000L,
+            isAutoMuted = true,
+            hasNativeUnsubscribe = true
+        ),
+        PushSiteAuditRecord(
+            id = "com.sec.android.app.sbrowser|device-protection-renew.top",
+            domain = "device-protection-renew.top",
+            browserPackage = "com.sec.android.app.sbrowser",
+            browserName = "Samsung Internet",
+            channelId = "web:https://device-protection-renew.top:443;1728391000",
+            pushCount = 9,
+            blockedCount = 9,
+            riskScore = 94,
+            severity = PushRiskSeverity.CRITICAL_SCAREWARE,
+            reasons = listOf(
+                "Scareware threat lure (\"device protection\")",
+                "High-abuse push domain TLD (.top)",
+                "High push frequency (9 notifications)"
+            ),
+            lastTitle = "Security Alert: Device Protection Expired",
+            lastBody = "Your phone storage & security shield requires urgent action.",
+            lastSeenEpochMs = nowMs - 22L * 60_000L,
+            isAutoMuted = true,
+            hasNativeUnsubscribe = false
+        ),
+        PushSiteAuditRecord(
+            id = "com.android.chrome|prize-spin-winner.click",
+            domain = "prize-spin-winner.click",
+            browserPackage = "com.android.chrome",
+            browserName = "Chrome",
+            channelId = "web:https://prize-spin-winner.click:443;1728350000",
+            pushCount = 6,
+            blockedCount = 0,
+            riskScore = 84,
+            severity = PushRiskSeverity.CRITICAL_SCAREWARE,
+            reasons = listOf(
+                "Phishing, prize, or captcha-trap lure (\"verify human\")",
+                "High-abuse push domain TLD (.click)"
+            ),
+            lastTitle = "Verify Human: Unclaimed Gift Card Waiting",
+            lastBody = "Complete 1-step robot check before midnight.",
+            lastSeenEpochMs = nowMs - 2L * 3_600_000L,
+            isAutoMuted = false,
+            hasNativeUnsubscribe = true
+        )
+    )
 
     fun initialQuarantineEntries(nowMs: Long = System.currentTimeMillis()): List<QuarantineEntry> = listOf(
         QuarantineEntry(

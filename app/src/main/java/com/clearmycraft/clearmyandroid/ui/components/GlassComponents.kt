@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.clearmycraft.clearmyandroid.core.model.AppSection
+import com.clearmycraft.clearmyandroid.core.model.VaultSubTab
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
 import com.clearmycraft.clearmyandroid.ui.theme.AuroraPalette
 import com.clearmycraft.clearmyandroid.ui.theme.GlassWhite08
@@ -53,10 +54,11 @@ import com.clearmycraft.clearmyandroid.ui.theme.auroraPaletteFor
 @Composable
 fun AuroraBackdrop(
     section: AppSection,
+    vaultSubTab: VaultSubTab = VaultSubTab.APPS,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val palette = auroraPaletteFor(section)
+    val palette = auroraPaletteFor(section, vaultSubTab)
     val animatedPrimary by animateColorAsState(
         targetValue = palette.primary,
         animationSpec = tween(durationMillis = 650),

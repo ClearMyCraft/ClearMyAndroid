@@ -8,22 +8,30 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
- * Duplicates & Media Declutter Engine.
+ * Duplicates, Perceptual Photo & Media Declutter Engine.
  * - 3-Stage Exact Duplicate Finder:
  *     Stage 1: Exact byte size grouping
  *     Stage 2: 16 KB head + 16 KB tail partial SHA-256
  *     Stage 3: Full streaming SHA-256 digest (keeping oldest original unchecked by default)
+ * - 64-bit Perceptual `dHash` Similar/Burst Photo Clustering (keeping sharpest shot unchecked)
+ * - 2D Laplacian Variance Blur Detector
  * - Oversized Videos (>= 100 MB)
- * - Old Screenshots (`Pictures/Screenshots`, `DCIM/Screenshots`)
- * - Heavy Messaging Media folders (`WhatsApp`, `Telegram`)
+ * - Screenshots & Screen Recordings (`Pictures/Screenshots`, `DCIM/Screenshots`, `Screen recordings`)
+ * - Deep Messaging Media Cleaner (`MessagingCleanerScanner`: Sent copies, `.Statuses`, voice notes, stickers, chat videos)
  */
 class MediaDeclutterScanner(
     private val exclusionStore: ExclusionStore? = null,
     private val minDuplicateBytes: Long = 1024L,
     private val largeVideoThresholdBytes: Long = DEFAULT_LARGE_VIDEO_BYTES,
     private val screenshotMinAgeMs: Long = 7L * 24L * 3600L * 1000L,
+    private val maxDHashHammingDistance: Int = 8,
+    private val blurVarianceThreshold: Double = 45.0,
+    private val maxPerceptualPhotos: Int = 450,
+    private val luminanceLoader: PerceptualHasher.ImageLuminanceLoader = PerceptualHasher.androidBitmapLoader,
+    private val messagingCleanerScanner: MessagingCleanerScanner = MessagingCleanerScanner(exclusionStore),
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
 
@@ -37,10 +45,19 @@ class MediaDeclutterScanner(
     fun scan(storageRoot: File): List<CleanupItem> {
         if (!storageRoot.exists() || !storageRoot.isDirectory) return emptyList()
         val items = mutableListOf<CleanupItem>()
-        items += scanDuplicateItems(storageRoot)
+        val exactDuplicateItems = scanDuplicateItems(storageRoot)
+        items += exactDuplicateItems
+
+        // Avoid double-reporting byte-identical duplicate copies as perceptual bursts too
+        val exactCopyPaths = exactDuplicateItems
+            .filter { it.checkedByDefault }
+            .map { it.path }
+            .toHashSet()
+
+        items += scanSimilarAndBlurryPhotos(storageRoot, excludedExactCopyPaths = exactCopyPaths)
+        items += messagingCleanerScanner.scan(storageRoot)
         items += scanLargeVideos(storageRoot)
         items += scanScreenshots(storageRoot)
-        items += scanMessagingClutter(storageRoot)
         return items
     }
 
@@ -129,7 +146,7 @@ class MediaDeclutterScanner(
                     title = dup.name,
                     subtitle = "$dupRel · Exact SHA-256 match with ${group.original.name}",
                     category = CleanupCategory.EXACT_DUPLICATES,
-                    sizeBytes = group.sizeBytes,
+                    sizeBytes = dup.length(),
                     lastModifiedEpochMs = dup.lastModified(),
                     isDirectory = false,
                     checkedByDefault = true,
@@ -143,11 +160,122 @@ class MediaDeclutterScanner(
         return items
     }
 
+    /**
+     * Scans camera & picture folders using 64-bit `dHash` perceptual clustering and
+     * 2D Laplacian variance blur detection.
+     */
+    fun scanSimilarAndBlurryPhotos(
+        storageRoot: File,
+        excludedExactCopyPaths: Set<String> = emptySet()
+    ): List<CleanupItem> {
+        val photoRoots = listOf(
+            File(storageRoot, "DCIM/Camera"),
+            File(storageRoot, "DCIM"),
+            File(storageRoot, "Pictures")
+        ).filter { it.isDirectory }
+
+        val candidateFiles = linkedSetOf<File>()
+        for (photoRoot in photoRoots) {
+            walkMediaFiles(photoRoot, maxDepth = 3) { file ->
+                if (candidateFiles.size >= maxPerceptualPhotos) return@walkMediaFiles
+                if (file.absolutePath in excludedExactCopyPaths) return@walkMediaFiles
+                if (file.absolutePath.contains("/Screenshots/", ignoreCase = true)) return@walkMediaFiles
+                val ext = file.extension.lowercase()
+                if (ext in PERCEPTUAL_IMAGE_EXTENSIONS && !isExcluded(file.absolutePath)) {
+                    candidateFiles += file
+                }
+            }
+        }
+
+        if (candidateFiles.isEmpty()) return emptyList()
+
+        val analyses = candidateFiles.mapNotNull { file ->
+            val matrix = luminanceLoader.loadLuminance(file) ?: return@mapNotNull null
+            PerceptualHasher.PhotoAnalysis(
+                file = file,
+                dHash64 = PerceptualHasher.computeDHash64(matrix),
+                laplacianVariance = PerceptualHasher.computeLaplacianVariance(matrix)
+            )
+        }
+
+        val items = mutableListOf<CleanupItem>()
+        val clusteredPaths = hashSetOf<String>()
+
+        // 1. Similar / Burst Photo Clusters (sharpest shot kept unchecked, softer takes checked)
+        val clusters = PerceptualHasher.clusterSimilarPhotos(
+            analyses = analyses,
+            maxHammingDistance = maxDHashHammingDistance
+        )
+        for (cluster in clusters) {
+            val hashHex = java.lang.Long.toUnsignedString(cluster.anchorHash64, 16).padStart(16, '0').take(8)
+            val best = cluster.bestSharpestPhoto
+            clusteredPaths += best.file.absolutePath
+            val bestRel = ByteFormatter.shortenPath(best.file.absolutePath, storageRoot.absolutePath)
+
+            items += CleanupItem(
+                id = "burst-best:${best.file.absolutePath}",
+                path = best.file.absolutePath,
+                title = best.file.name,
+                subtitle = "$bestRel · dHash $hashHex · Sharpness ${best.laplacianVariance.toInt()} (Best shot preserved)",
+                category = CleanupCategory.SIMILAR_BURSTS,
+                sizeBytes = best.file.length(),
+                lastModifiedEpochMs = best.file.lastModified(),
+                isDirectory = false,
+                checkedByDefault = false,
+                badge = "Best Shot (Kept)",
+                duplicateGroupId = "burst-$hashHex"
+            )
+
+            for (alt in cluster.similarAlternatives) {
+                clusteredPaths += alt.file.absolutePath
+                val dist = PerceptualHasher.hammingDistance(best.dHash64, alt.dHash64)
+                val altRel = ByteFormatter.shortenPath(alt.file.absolutePath, storageRoot.absolutePath)
+                items += CleanupItem(
+                    id = "burst-alt:${alt.file.absolutePath}",
+                    path = alt.file.absolutePath,
+                    title = alt.file.name,
+                    subtitle = "$altRel · Similar to ${best.file.name} (dHash Δ$dist · Sharpness ${alt.laplacianVariance.toInt()})",
+                    category = CleanupCategory.SIMILAR_BURSTS,
+                    sizeBytes = alt.file.length(),
+                    lastModifiedEpochMs = alt.file.lastModified(),
+                    isDirectory = false,
+                    checkedByDefault = true,
+                    badge = "Similar Burst",
+                    duplicateGroupId = "burst-$hashHex"
+                )
+            }
+        }
+
+        // 2. Standalone Blurry Photos via 2D Laplacian variance
+        for (analysis in analyses) {
+            if (analysis.file.absolutePath in clusteredPaths) continue
+            if (analysis.laplacianVariance < blurVarianceThreshold) {
+                val rel = ByteFormatter.shortenPath(analysis.file.absolutePath, storageRoot.absolutePath)
+                val scoreTxt = String.format(Locale.US, "%.1f", analysis.laplacianVariance)
+                items += CleanupItem(
+                    id = "blur:${analysis.file.absolutePath}",
+                    path = analysis.file.absolutePath,
+                    title = analysis.file.name,
+                    subtitle = "$rel · Low Laplacian sharpness ($scoreTxt)",
+                    category = CleanupCategory.BLURRY_PHOTOS,
+                    sizeBytes = analysis.file.length(),
+                    lastModifiedEpochMs = analysis.file.lastModified(),
+                    isDirectory = false,
+                    checkedByDefault = false,
+                    badge = "Blurry Photo"
+                )
+            }
+        }
+
+        return items
+    }
+
     fun scanLargeVideos(storageRoot: File): List<CleanupItem> {
         val videos = mutableListOf<CleanupItem>()
         walkMediaFiles(storageRoot, maxDepth = 6) { file ->
             val ext = file.extension.lowercase()
             if (ext in VIDEO_EXTENSIONS && file.length() >= largeVideoThresholdBytes && !isExcluded(file.absolutePath)) {
+                if (isScreenRecordingFile(storageRoot, file)) return@walkMediaFiles
                 val rel = ByteFormatter.shortenPath(file.absolutePath, storageRoot.absolutePath)
                 videos += CleanupItem(
                     id = "video:${file.absolutePath}",
@@ -166,21 +294,33 @@ class MediaDeclutterScanner(
         return videos.sortedByDescending { it.sizeBytes }
     }
 
+    /**
+     * Surfaces aged screenshots and screen recordings across `Pictures/Screenshots`,
+     * `DCIM/Screenshots`, `Movies/Screen recordings`, and `DCIM/ScreenRecorder`.
+     */
     fun scanScreenshots(storageRoot: File): List<CleanupItem> {
         val cutoff = clockMs() - screenshotMinAgeMs
-        val screenshotDirs = listOf(
+        val captureDirs = listOf(
             File(storageRoot, "Pictures/Screenshots"),
-            File(storageRoot, "DCIM/Screenshots")
+            File(storageRoot, "DCIM/Screenshots"),
+            File(storageRoot, "Movies/Screen recordings"),
+            File(storageRoot, "Movies/ScreenRecorder"),
+            File(storageRoot, "DCIM/ScreenRecorder"),
+            File(storageRoot, "Pictures/Screen recordings")
         )
         val items = mutableListOf<CleanupItem>()
-        for (dir in screenshotDirs) {
+        val seen = hashSetOf<String>()
+
+        for (dir in captureDirs) {
             if (!dir.isDirectory) continue
             dir.listFiles()?.forEach { file ->
                 if (!file.isFile) return@forEach
-                if (isExcluded(file.absolutePath)) return@forEach
+                if (isExcluded(file.absolutePath) || !seen.add(file.absolutePath)) return@forEach
                 val ext = file.extension.lowercase()
-                if (ext !in IMAGE_EXTENSIONS) return@forEach
-                if (file.lastModified() <= cutoff) {
+                val isImage = ext in IMAGE_EXTENSIONS
+                val isRecording = ext in VIDEO_EXTENSIONS
+                if (!isImage && !isRecording) return@forEach
+                if (file.lastModified() <= cutoff || isRecording) {
                     val rel = ByteFormatter.shortenPath(file.absolutePath, storageRoot.absolutePath)
                     items += CleanupItem(
                         id = "shot:${file.absolutePath}",
@@ -192,7 +332,7 @@ class MediaDeclutterScanner(
                         lastModifiedEpochMs = file.lastModified(),
                         isDirectory = false,
                         checkedByDefault = false,
-                        badge = "Old Screenshot"
+                        badge = if (isRecording) "Screen Recording" else "Old Screenshot"
                     )
                 }
             }
@@ -201,42 +341,16 @@ class MediaDeclutterScanner(
     }
 
     fun scanMessagingClutter(storageRoot: File): List<CleanupItem> {
-        val candidates = listOf(
-            "WhatsApp Video" to File(storageRoot, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video"),
-            "WhatsApp Voice Notes" to File(storageRoot, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Voice Notes"),
-            "WhatsApp Stickers" to File(storageRoot, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"),
-            "WhatsApp Animated Gifs" to File(storageRoot, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Animated Gifs"),
-            "Legacy WhatsApp Video" to File(storageRoot, "WhatsApp/Media/WhatsApp Video"),
-            "Telegram Video Cache" to File(storageRoot, "Android/media/org.telegram.messenger/Telegram/Telegram Video"),
-            "Telegram Audio & Voice" to File(storageRoot, "Android/media/org.telegram.messenger/Telegram/Telegram Audio"),
-            "Telegram Documents" to File(storageRoot, "Android/media/org.telegram.messenger/Telegram/Telegram Documents"),
-            "Telegram Pictures" to File(storageRoot, "Pictures/Telegram"),
-            "Telegram Movies" to File(storageRoot, "Movies/Telegram")
-        )
+        return messagingCleanerScanner.scan(storageRoot)
+    }
 
-        val results = mutableListOf<CleanupItem>()
-        for ((label, folder) in candidates) {
-            if (!folder.isDirectory || isExcluded(folder.absolutePath)) continue
-            val files = folder.walkTopDown().filter { it.isFile }.toList()
-            val bytes = files.sumOf { it.length() }
-            if (bytes > 0L) {
-                val rel = ByteFormatter.shortenPath(folder.absolutePath, storageRoot.absolutePath)
-                val appBadge = if (label.contains("WhatsApp")) "WhatsApp" else "Telegram"
-                results += CleanupItem(
-                    id = "msg:${folder.absolutePath}",
-                    path = folder.absolutePath,
-                    title = label,
-                    subtitle = "$rel · ${files.size} media files",
-                    category = CleanupCategory.MESSAGING_MEDIA,
-                    sizeBytes = bytes,
-                    lastModifiedEpochMs = folder.lastModified(),
-                    isDirectory = true,
-                    checkedByDefault = false,
-                    badge = appBadge
-                )
-            }
-        }
-        return results.sortedByDescending { it.sizeBytes }
+    private fun isScreenRecordingFile(root: File, file: File): Boolean {
+        val rel = ByteFormatter.shortenPath(file.absolutePath, root.absolutePath).lowercase()
+        val name = file.name.lowercase()
+        return rel.contains("screen recordings/") ||
+            rel.contains("screenrecorder/") ||
+            name.startsWith("screen_recording_") ||
+            name.startsWith("screenrecorder_")
     }
 
     private fun walkMediaFiles(root: File, maxDepth: Int, onFile: (File) -> Unit) {
@@ -269,6 +383,7 @@ class MediaDeclutterScanner(
 
         val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "mov", "webm", "avi", "3gp", "m4v")
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "heic")
+        val PERCEPTUAL_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
         fun partialHeadTailSha256(file: File): String {
             val length = file.length()

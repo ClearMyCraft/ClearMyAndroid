@@ -83,8 +83,11 @@ import com.clearmycraft.clearmyandroid.core.model.AppSection
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
 import com.clearmycraft.clearmyandroid.core.model.InstalledAppEntry
+import com.clearmycraft.clearmyandroid.core.model.PushSiteAuditRecord
 import com.clearmycraft.clearmyandroid.core.model.QuarantineEntry
+import com.clearmycraft.clearmyandroid.core.model.ShieldSubTab
 import com.clearmycraft.clearmyandroid.core.model.SpaceNode
+import com.clearmycraft.clearmyandroid.core.model.VaultSubTab
 import com.clearmycraft.clearmyandroid.core.scanner.SpaceLensScanner
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
 import com.clearmycraft.clearmyandroid.ui.ClearMyUiState
@@ -105,9 +108,24 @@ import com.clearmycraft.clearmyandroid.ui.theme.auroraPaletteFor
 fun ClearMyAppScreen(
     state: ClearMyUiState,
     onSelectSection: (AppSection) -> Unit,
+    onSelectShieldSubTab: (ShieldSubTab) -> Unit,
+    onSelectVaultSubTab: (VaultSubTab) -> Unit,
+    onOpenTrashDirectly: () -> Unit,
     onRunScan: () -> Unit,
     onRequestStorageAccess: () -> Unit,
+    onEnableNotificationShield: () -> Unit,
+    onGrantUsageAccess: () -> Unit,
     onToggleDemoMode: (Boolean) -> Unit,
+    onToggleAutoSilenceScareware: (Boolean) -> Unit,
+    onTogglePushSiteMute: (PushSiteAuditRecord, Boolean) -> Unit,
+    onInvokePushUnsubscribe: (PushSiteAuditRecord) -> Unit,
+    onOpenWebsiteChannelKillSwitch: (String, String?) -> Unit,
+    onPickPhotoForExifScrub: () -> Unit,
+    onSimulateDemoPhotoScrub: () -> Unit,
+    onScrubAndShareCurrentPhoto: () -> Unit,
+    onSanitizeClipboard: () -> Unit,
+    onSanitizeCustomUrl: (String) -> Unit,
+    onWipeClipboard: () -> Unit,
     onToggleCategoryFilter: (CleanupCategory?) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onToggleItemChecked: (String) -> Unit,
@@ -125,16 +143,18 @@ fun ClearMyAppScreen(
     onRemovePathExclusion: (String) -> Unit,
     onRemovePackageExclusion: (String) -> Unit
 ) {
-    val palette = auroraPaletteFor(state.activeSection)
+    val palette = auroraPaletteFor(state.activeSection, state.activeVaultSubTab)
     var confirmEmptyTrash by remember { mutableStateOf(false) }
 
-    AuroraBackdrop(section = state.activeSection) {
+    AuroraBackdrop(section = state.activeSection, vaultSubTab = state.activeVaultSubTab) {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 TopHeaderBar(
                     isDemoMode = state.isDemoMode,
+                    trashCount = state.quarantineEntries.size,
                     palette = palette,
+                    onOpenTrash = onOpenTrashDirectly,
                     onToggleDemo = { onToggleDemoMode(!state.isDemoMode) },
                     onOpenSettings = { onOpenSettingsSheet(true) }
                 )
@@ -143,7 +163,7 @@ fun ClearMyAppScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ObsidianElevated.copy(alpha = 0.92f))
+                        .background(ObsidianElevated.copy(alpha = 0.94f))
                         .navigationBarsPadding()
                 ) {
                     val activeCleanupItems = when (state.activeSection) {
@@ -187,7 +207,6 @@ fun ClearMyAppScreen(
 
                     BottomAuroraNav(
                         activeSection = state.activeSection,
-                        trashCount = state.quarantineEntries.size,
                         palette = palette,
                         onSelectSection = onSelectSection
                     )
@@ -201,7 +220,7 @@ fun ClearMyAppScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (!state.hasFullStorageAccess && !state.isDemoMode) {
+                if (!state.hasFullStorageAccess && !state.isDemoMode && state.activeSection != AppSection.SHIELD) {
                     item(key = "permission-banner") {
                         PermissionWelcomeBanner(
                             palette = palette,
@@ -312,17 +331,40 @@ fun ClearMyAppScreen(
                         }
                     }
 
+                    AppSection.SHIELD -> {
+                        shieldTabItems(
+                            state = state,
+                            palette = palette,
+                            onSelectSubTab = onSelectShieldSubTab,
+                            onEnableNotificationShield = onEnableNotificationShield,
+                            onToggleAutoSilenceScareware = onToggleAutoSilenceScareware,
+                            onToggleSiteMute = onTogglePushSiteMute,
+                            onInvokeUnsubscribe = onInvokePushUnsubscribe,
+                            onOpenChannelKillSwitch = onOpenWebsiteChannelKillSwitch,
+                            onOpenAppSettings = onOpenAppSettings,
+                            onUninstallPackage = onUninstallApp,
+                            onGrantUsageAccess = onGrantUsageAccess,
+                            onRunScan = onRunScan,
+                            onPickPhotoForExifScrub = onPickPhotoForExifScrub,
+                            onSimulateDemoPhotoScrub = onSimulateDemoPhotoScrub,
+                            onScrubAndShareCurrentPhoto = onScrubAndShareCurrentPhoto,
+                            onSanitizeClipboard = onSanitizeClipboard,
+                            onSanitizeCustomUrl = onSanitizeCustomUrl,
+                            onWipeClipboard = onWipeClipboard
+                        )
+                    }
+
                     AppSection.DECLUTTER -> {
                         val items = state.snapshot?.declutterItems.orEmpty()
                         val checkedBytes = items.filter { it.id in state.checkedItemIds }.sumOf { it.sizeBytes }
                         item(key = "declutter-hero") {
                             SectionScannerHeroCard(
-                                title = "Duplicates & Media Declutter",
+                                title = "Photo, Duplicate & Chat Declutter",
                                 heroBytes = if (state.snapshot != null) checkedBytes else 0L,
                                 caption = if (state.snapshot != null) {
-                                    "selected duplicates & heavy media (oldest originals preserved)"
+                                    "SHA-256 duplicates, dHash bursts & WhatsApp/Telegram Sent bloat"
                                 } else {
-                                    "3-stage byte + 16 KB partial + full SHA-256 deduplicator"
+                                    "3-stage SHA-256 + 64-bit dHash bursts + Laplacian blur + chat cleaner"
                                 },
                                 isScanning = state.isScanning,
                                 progress = state.scanProgress?.fraction ?: 0f,
@@ -336,9 +378,11 @@ fun ClearMyAppScreen(
                                 CategoryBentoGrid(
                                     categories = listOf(
                                         CleanupCategory.EXACT_DUPLICATES,
-                                        CleanupCategory.LARGE_VIDEOS,
+                                        CleanupCategory.SIMILAR_BURSTS,
+                                        CleanupCategory.BLURRY_PHOTOS,
                                         CleanupCategory.MESSAGING_MEDIA,
-                                        CleanupCategory.SCREENSHOTS
+                                        CleanupCategory.SCREENSHOTS,
+                                        CleanupCategory.LARGE_VIDEOS
                                     ),
                                     items = items,
                                     selectedCategory = state.selectedCategoryFilter,
@@ -349,7 +393,7 @@ fun ClearMyAppScreen(
                             item(key = "declutter-search") {
                                 GlassSearchField(
                                     query = state.searchQuery,
-                                    placeholder = "Search SHA-256 duplicates, 4K videos, screenshots…",
+                                    placeholder = "Search duplicates, dHash bursts, Sent/.Statuses, 4K videos…",
                                     palette = palette,
                                     onQueryChange = onSearchQueryChange
                                 )
@@ -367,8 +411,8 @@ fun ClearMyAppScreen(
                         } else if (!state.isScanning && state.snapshot != null) {
                             item(key = "declutter-clean") {
                                 EmptyStateGlassCard(
-                                    title = "No duplicate or oversized media",
-                                    subtitle = "All scanned media files have unique SHA-256 digests.",
+                                    title = "No duplicate, blurry, or redundant media",
+                                    subtitle = "All scanned media files have unique digests and sharp focus.",
                                     palette = palette
                                 )
                             }
@@ -462,114 +506,128 @@ fun ClearMyAppScreen(
                         }
                     }
 
-                    AppSection.APPS -> {
-                        val apps = state.snapshot?.installedApps.orEmpty()
-                        val totalAppsFootprint = apps.sumOf { it.totalVisibleBytes }
-                        item(key = "apps-hero") {
-                            SectionScannerHeroCard(
-                                title = "App Storage Manager",
-                                heroBytes = totalAppsFootprint,
-                                caption = "${apps.size} user apps · 1-tap system Clear Cache or Uninstall",
-                                isScanning = state.isScanning,
-                                progress = state.scanProgress?.fraction ?: 0f,
-                                progressLabel = state.scanProgress?.stageTitle,
+                    AppSection.VAULT -> {
+                        item(key = "vault-segmented-bar") {
+                            VaultSegmentedSubBar(
+                                active = state.activeVaultSubTab,
+                                appCount = state.snapshot?.installedApps?.size ?: 0,
+                                trashCount = state.quarantineEntries.size,
                                 palette = palette,
-                                onScan = onRunScan
+                                onSelect = onSelectVaultSubTab
                             )
                         }
-                        if (apps.isNotEmpty()) {
-                            item(key = "apps-search") {
-                                GlassSearchField(
-                                    query = state.searchQuery,
-                                    placeholder = "Search installed apps or package names…",
-                                    palette = palette,
-                                    onQueryChange = onSearchQueryChange
-                                )
-                            }
-                            val q = state.searchQuery.trim().lowercase()
-                            val filteredApps = if (q.isEmpty()) {
-                                apps
-                            } else {
-                                apps.filter {
-                                    it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
-                                }
-                            }
-                            items(filteredApps, key = { it.packageName }) { app ->
-                                InstalledAppCard(
-                                    app = app,
-                                    palette = palette,
-                                    onOpenSettings = { onOpenAppSettings(app.packageName) },
-                                    onUninstall = { onUninstallApp(app.packageName) }
-                                )
-                            }
-                        }
-                    }
 
-                    AppSection.TRASH -> {
-                        val trashBytes = state.quarantineEntries.sumOf { it.sizeBytes }
-                        item(key = "trash-hero") {
-                            GlassCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                accentColor = palette.primary
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(18.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        GradientByteHero(
-                                            bytes = trashBytes,
-                                            caption = "${state.quarantineEntries.size} items held safely in .ClearMyTrash",
-                                            palette = palette
-                                        )
-                                        if (state.quarantineEntries.isNotEmpty()) {
-                                            OutlinedButton(
-                                                onClick = { confirmEmptyTrash = true },
-                                                shape = RoundedCornerShape(14.dp),
-                                                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.6f))
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.DeleteSweep,
-                                                    contentDescription = null,
-                                                    tint = palette.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Empty Trash", color = TextPrimary)
-                                            }
-                                        }
-                                    }
-                                    Text(
-                                        text = "Trash-First Safety: Android lacks a universal Recycle Bin for non-media files, so ClearMyAndroid quarantines items offline with their original path manifest for instant 1-tap restore.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary
+                        when (state.activeVaultSubTab) {
+                            VaultSubTab.APPS -> {
+                                val apps = state.snapshot?.installedApps.orEmpty()
+                                val totalAppsFootprint = apps.sumOf { it.totalVisibleBytes }
+                                item(key = "apps-hero") {
+                                    SectionScannerHeroCard(
+                                        title = "App Storage Manager",
+                                        heroBytes = totalAppsFootprint,
+                                        caption = "${apps.size} user apps · 1-tap system Clear Cache or Uninstall",
+                                        isScanning = state.isScanning,
+                                        progress = state.scanProgress?.fraction ?: 0f,
+                                        progressLabel = state.scanProgress?.stageTitle,
+                                        palette = palette,
+                                        onScan = onRunScan
                                     )
                                 }
+                                if (apps.isNotEmpty()) {
+                                    item(key = "apps-search") {
+                                        GlassSearchField(
+                                            query = state.searchQuery,
+                                            placeholder = "Search installed apps or package names…",
+                                            palette = palette,
+                                            onQueryChange = onSearchQueryChange
+                                        )
+                                    }
+                                    val q = state.searchQuery.trim().lowercase()
+                                    val filteredApps = if (q.isEmpty()) {
+                                        apps
+                                    } else {
+                                        apps.filter {
+                                            it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+                                        }
+                                    }
+                                    items(filteredApps, key = { it.packageName }) { app ->
+                                        InstalledAppCard(
+                                            app = app,
+                                            palette = palette,
+                                            onOpenSettings = { onOpenAppSettings(app.packageName) },
+                                            onUninstall = { onUninstallApp(app.packageName) }
+                                        )
+                                    }
+                                }
                             }
-                        }
 
-                        if (state.quarantineEntries.isEmpty()) {
-                            item(key = "trash-empty") {
-                                EmptyStateGlassCard(
-                                    title = "Trash Quarantine is empty",
-                                    subtitle = "Items cleaned from Smart Care or Declutter land here first so you can restore anything anytime.",
-                                    palette = palette
-                                )
-                            }
-                        } else {
-                            items(state.quarantineEntries, key = { it.id }) { entry ->
-                                QuarantineEntryCard(
-                                    entry = entry,
-                                    palette = palette,
-                                    onRestore = { onRestoreQuarantine(entry) },
-                                    onDelete = { onDeleteQuarantinePermanently(entry) }
-                                )
+                            VaultSubTab.TRASH -> {
+                                val trashBytes = state.quarantineEntries.sumOf { it.sizeBytes }
+                                item(key = "trash-hero") {
+                                    GlassCard(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        accentColor = palette.primary
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(18.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                GradientByteHero(
+                                                    bytes = trashBytes,
+                                                    caption = "${state.quarantineEntries.size} items held safely in .ClearMyTrash",
+                                                    palette = palette
+                                                )
+                                                if (state.quarantineEntries.isNotEmpty()) {
+                                                    OutlinedButton(
+                                                        onClick = { confirmEmptyTrash = true },
+                                                        shape = RoundedCornerShape(14.dp),
+                                                        border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.6f))
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.DeleteSweep,
+                                                            contentDescription = null,
+                                                            tint = palette.primary,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                        Text("Empty Trash", color = TextPrimary)
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = "Trash-First Safety: Android lacks a universal Recycle Bin for non-media files, so ClearMyAndroid quarantines items offline with their original path manifest for instant 1-tap restore.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextSecondary
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (state.quarantineEntries.isEmpty()) {
+                                    item(key = "trash-empty") {
+                                        EmptyStateGlassCard(
+                                            title = "Trash Quarantine is empty",
+                                            subtitle = "Items cleaned from Care or Declutter land here first so you can restore anything anytime.",
+                                            palette = palette
+                                        )
+                                    }
+                                } else {
+                                    items(state.quarantineEntries, key = { it.id }) { entry ->
+                                        QuarantineEntryCard(
+                                            entry = entry,
+                                            palette = palette,
+                                            onRestore = { onRestoreQuarantine(entry) },
+                                            onDelete = { onDeleteQuarantinePermanently(entry) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -624,9 +682,55 @@ fun ClearMyAppScreen(
 }
 
 @Composable
+private fun VaultSegmentedSubBar(
+    active: VaultSubTab,
+    appCount: Int,
+    trashCount: Int,
+    palette: AuroraPalette,
+    onSelect: (VaultSubTab) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        VaultSubTab.entries.forEach { tab ->
+            val selected = tab == active
+            val label = when (tab) {
+                VaultSubTab.APPS -> if (appCount > 0) "Apps ($appCount)" else "Apps"
+                VaultSubTab.TRASH -> if (trashCount > 0) "Trash Quarantine ($trashCount)" else "Trash Quarantine"
+            }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onSelect(tab) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) palette.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f),
+                border = BorderStroke(
+                    1.dp,
+                    if (selected) palette.primary else Color.White.copy(alpha = 0.14f)
+                )
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) Color.White else TextSecondary,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun TopHeaderBar(
     isDemoMode: Boolean,
+    trashCount: Int,
     palette: AuroraPalette,
+    onOpenTrash: () -> Unit,
     onToggleDemo: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -640,10 +744,11 @@ private fun TopHeaderBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f, fill = false)
         ) {
             Surface(
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(42.dp),
                 shape = RoundedCornerShape(14.dp),
                 color = Color.White.copy(alpha = 0.10f),
                 border = BorderStroke(
@@ -664,7 +769,8 @@ private fun TopHeaderBar(
                     text = "ClearMyAndroid",
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -674,12 +780,13 @@ private fun TopHeaderBar(
                         imageVector = Icons.Outlined.Shield,
                         contentDescription = null,
                         tint = Color(0xFF34D399),
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                     Text(
-                        text = "ZERO INTERNET · 100% OFFLINE",
+                        text = "ZERO INTERNET · OFFLINE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF34D399)
+                        color = Color(0xFF34D399),
+                        maxLines = 1
                     )
                 }
             }
@@ -689,6 +796,23 @@ private fun TopHeaderBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (trashCount > 0) {
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onOpenTrash),
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF34D399).copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = "Trash ($trashCount)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF34D399),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
+            }
             Surface(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
@@ -704,14 +828,18 @@ private fun TopHeaderBar(
                     text = if (isDemoMode) "DEMO ON" else "DEMO",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isDemoMode) Color.White else TextSecondary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                 )
             }
-            IconButton(onClick = onOpenSettings) {
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.size(34.dp)
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = "Settings & Exclusions",
-                    tint = TextPrimary
+                    tint = TextPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -741,7 +869,7 @@ private fun PermissionWelcomeBanner(
                 color = TextPrimary
             )
             Text(
-                text = "To sweep orphaned APKs, uninstalled app corpses in Android/media, and exact duplicates locally, grant All Files Access — or preview synthetic Pixel / Galaxy findings first.",
+                text = "To sweep orphaned APKs, uninstalled app corpses, WhatsApp Sent/.Statuses bloat, and exact/dHash duplicates locally, grant All Files Access — or preview synthetic storage first.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -921,7 +1049,7 @@ private fun CleanupItemRow(
     onToggle: () -> Unit,
     onExclude: () -> Unit
 ) {
-    val isProtectedOriginal = item.badge?.contains("Original", ignoreCase = true) == true
+    val isPreservedKeep = item.badge?.contains("Kept", ignoreCase = true) == true
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         accentColor = if (checked) palette.primary else Color.White,
@@ -949,19 +1077,13 @@ private fun CleanupItemRow(
                     .padding(horizontal = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                }
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(
                     text = item.subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -972,7 +1094,7 @@ private fun CleanupItemRow(
                 item.badge?.let { badgeText ->
                     StatusPill(
                         text = badgeText,
-                        accent = if (isProtectedOriginal) Color(0xFF34D399) else palette.secondary
+                        accent = if (isPreservedKeep) Color(0xFF34D399) else palette.secondary
                     )
                 }
             }
@@ -1321,7 +1443,6 @@ private fun EmptyStateGlassCard(
 @Composable
 private fun BottomAuroraNav(
     activeSection: AppSection,
-    trashCount: Int,
     palette: AuroraPalette,
     onSelectSection: (AppSection) -> Unit
 ) {
@@ -1333,15 +1454,10 @@ private fun BottomAuroraNav(
             val selected = section == activeSection
             val icon: ImageVector = when (section) {
                 AppSection.SMART_CARE -> Icons.Outlined.AutoAwesome
+                AppSection.SHIELD -> Icons.Outlined.Shield
                 AppSection.DECLUTTER -> Icons.Outlined.PhotoLibrary
                 AppSection.SPACE_LENS -> Icons.Outlined.DonutLarge
-                AppSection.APPS -> Icons.Outlined.Apps
-                AppSection.TRASH -> Icons.Outlined.DeleteOutline
-            }
-            val label = if (section == AppSection.TRASH && trashCount > 0) {
-                "Trash ($trashCount)"
-            } else {
-                section.title
+                AppSection.VAULT -> Icons.Outlined.Apps
             }
 
             NavigationBarItem(
@@ -1350,9 +1466,10 @@ private fun BottomAuroraNav(
                 icon = { Icon(imageVector = icon, contentDescription = section.title) },
                 label = {
                     Text(
-                        text = label,
+                        text = section.title,
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
@@ -1400,7 +1517,7 @@ private fun SettingsAndExclusionsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Synthetic Demo Mode", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                        Text("Preview Pixel / Galaxy sample storage safely", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text("Preview sample storage, scam push shield & adware timeline safely", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                     Switch(
                         checked = state.isDemoMode,

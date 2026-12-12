@@ -10,11 +10,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.clearmycraft.clearmyandroid.core.model.AppSection
+import com.clearmycraft.clearmyandroid.core.model.VaultSubTab
 
 val ObsidianCanvas = Color(0xFF090A14)
 val ObsidianElevated = Color(0xFF101223)
 val GlassWhite08 = Color.White.copy(alpha = 0.08f)
-val GlassWhite12 = Color.White.copy(alpha = 0.12f)
 val TextPrimary = Color(0xFFF6F7FB)
 val TextSecondary = Color(0xFFA9B0C6)
 val TextMuted = Color(0xFF737B96)
@@ -25,11 +25,19 @@ data class AuroraPalette(
     val glow: Color
 )
 
-fun auroraPaletteFor(section: AppSection): AuroraPalette = when (section) {
+fun auroraPaletteFor(
+    section: AppSection,
+    vaultSubTab: VaultSubTab = VaultSubTab.APPS
+): AuroraPalette = when (section) {
     AppSection.SMART_CARE -> AuroraPalette(
         primary = Color(0xFF7C5CFF),
         secondary = Color(0xFFC084FC),
         glow = Color(0xFF4F46E5)
+    )
+    AppSection.SHIELD -> AuroraPalette(
+        primary = Color(0xFFF43F5E),
+        secondary = Color(0xFFFB923C),
+        glow = Color(0xFFBE123C)
     )
     AppSection.DECLUTTER -> AuroraPalette(
         primary = Color(0xFFE879F9),
@@ -41,24 +49,26 @@ fun auroraPaletteFor(section: AppSection): AuroraPalette = when (section) {
         secondary = Color(0xFF2DD4BF),
         glow = Color(0xFF0284C7)
     )
-    AppSection.APPS -> AuroraPalette(
-        primary = Color(0xFFFBBF24),
-        secondary = Color(0xFFFB7185),
-        glow = Color(0xFFD97706)
-    )
-    AppSection.TRASH -> AuroraPalette(
-        primary = Color(0xFF34D399),
-        secondary = Color(0xFF2DD4BF),
-        glow = Color(0xFF059669)
-    )
+    AppSection.VAULT -> when (vaultSubTab) {
+        VaultSubTab.APPS -> AuroraPalette(
+            primary = Color(0xFFFBBF24),
+            secondary = Color(0xFFFB7185),
+            glow = Color(0xFFD97706)
+        )
+        VaultSubTab.TRASH -> AuroraPalette(
+            primary = Color(0xFF34D399),
+            secondary = Color(0xFF2DD4BF),
+            glow = Color(0xFF059669)
+        )
+    }
 }
 
 private val ClearMyTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 44.sp,
-        lineHeight = 48.sp,
+        fontSize = 42.sp,
+        lineHeight = 46.sp,
         letterSpacing = (-1.2).sp
     ),
     headlineMedium = TextStyle(
@@ -104,16 +114,17 @@ private val ClearMyTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.3.sp
+        letterSpacing = 0.2.sp
     )
 )
 
 @Composable
 fun ClearMyAndroidTheme(
     section: AppSection = AppSection.SMART_CARE,
+    vaultSubTab: VaultSubTab = VaultSubTab.APPS,
     content: @Composable () -> Unit
 ) {
-    val palette = auroraPaletteFor(section)
+    val palette = auroraPaletteFor(section, vaultSubTab)
     val scheme = darkColorScheme(
         primary = palette.primary,
         secondary = palette.secondary,

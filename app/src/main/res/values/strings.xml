@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ClearMyAndroid</string>
-    <string name="tagline">Provably offline phone cleaner, corpse finder &amp; Space Lens</string>
+    <string name="tagline">Provably offline phone cleaner, scam push shield &amp; Space Lens</string>
+    <string name="push_shield_service_name">ClearMyAndroid Scam Push Shield</string>
+    <string name="share_clean_label">Share Clean (Strip EXIF)</string>
 </resources>

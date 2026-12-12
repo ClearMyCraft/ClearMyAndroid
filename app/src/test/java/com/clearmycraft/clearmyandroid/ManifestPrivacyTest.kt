@@ -65,8 +65,9 @@ class ManifestPrivacyTest {
     }
 
     @Test
-    fun `manifest declares expected offline storage and package audit permissions`() {
+    fun `manifest declares offline storage shield listener and share clean targets`() {
         val manifestFile = locateManifest()
+        val rawXml = manifestFile.readText(Charsets.UTF_8)
         val dbf = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
         val doc = dbf.newDocumentBuilder().parse(manifestFile)
         val nodes = doc.getElementsByTagName("uses-permission")
@@ -87,6 +88,12 @@ class ManifestPrivacyTest {
         assertTrue(permissions.containsKey("android.permission.READ_MEDIA_AUDIO"))
         assertTrue(permissions.containsKey("android.permission.QUERY_ALL_PACKAGES"))
         assertTrue(permissions.containsKey("android.permission.REQUEST_DELETE_PACKAGES"))
+        assertTrue(permissions.containsKey("android.permission.PACKAGE_USAGE_STATS"))
         assertEquals("32", permissions["android.permission.READ_EXTERNAL_STORAGE"])
+
+        assertTrue(rawXml.contains(".service.PushShieldService"))
+        assertTrue(rawXml.contains("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"))
+        assertTrue(rawXml.contains(".ShareCleanActivity"))
+        assertTrue(rawXml.contains("androidx.core.content.FileProvider"))
     }
 }
