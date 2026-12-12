@@ -1,6 +1,7 @@
 package com.clearmycraft.clearmyandroid.core.platform
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AppOpsManager
 import android.app.admin.DevicePolicyManager
 import android.app.usage.UsageEvents
@@ -17,8 +18,10 @@ import android.os.Build
 import android.os.Environment
 import android.os.Process
 import android.os.StatFs
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -29,15 +32,20 @@ import com.clearmycraft.clearmyandroid.core.model.InstalledPackageMeta
 import com.clearmycraft.clearmyandroid.core.model.StorageOverview
 import com.clearmycraft.clearmyandroid.core.model.WebApkEntry
 import com.clearmycraft.clearmyandroid.core.privacy.ClipboardSanitizer
+import com.clearmycraft.clearmyandroid.core.privacy.MediaSqueezer
 import com.clearmycraft.clearmyandroid.core.privacy.PrivacyScrubber
+import com.clearmycraft.clearmyandroid.core.safety.TrashQuarantineManager
 import com.clearmycraft.clearmyandroid.core.scanner.ApkMetadataReader
 import com.clearmycraft.clearmyandroid.core.scanner.InstalledPackagesProvider
 import com.clearmycraft.clearmyandroid.core.shield.AdwareDetectiveScanner
 import com.clearmycraft.clearmyandroid.core.shield.WebApkScanner
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.service.CacheAutomationAccessibilityService
 import java.io.File
 
 object AndroidPlatformAdapters {
+
+    const val SHIZUKU_PACKAGE_ID = "moe.shizuku.privileged.api"
 
     fun sharedStorageRoot(): File = Environment.getExternalStorageDirectory()
 
@@ -46,13 +54,15 @@ object AndroidPlatformAdapters {
             ?: File(context.filesDir, ".ClearMyTrash")
     }
 
-    fun exclusionsFile(context: Context): File {
-        return File(context.filesDir, "exclusions.json")
-    }
+    fun exclusionsFile(context: Context): File = File(context.filesDir, "exclusions.json")
 
-    fun pushAuditFile(context: Context): File {
-        return File(context.filesDir, "push_audit.json")
-    }
+    fun pushAuditFile(context: Context): File = File(context.filesDir, "push_audit.json")
+
+    fun scheduleConfigFile(context: Context): File = File(context.filesDir, "schedule_config.json")
+
+    fun cleanupHistoryFile(context: Context): File = File(context.filesDir, "cleanup_history.json")
+
+    fun storageTrendsFile(context: Context): File = File(context.filesDir, "storage_trends.json")
 
     fun hasFullStorageAccess(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -106,6 +116,32 @@ object AndroidPlatformAdapters {
         }.getOrDefault(false)
     }
 
+    fun isCacheAccessibilityServiceEnabled(context: Context): Boolean {
+        return runCatching {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                ?: return@runCatching false
+            val enabled = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            val expectedClass = CacheAutomationAccessibilityService::class.java.name
+            enabled.any { info ->
+                val si = info.resolveInfo?.serviceInfo
+                si?.packageName == context.packageName && si?.name == expectedClass
+            }
+        }.getOrDefault(false)
+    }
+
+    fun isShizukuInstalled(context: Context): Boolean {
+        return runCatching {
+            val pm = context.packageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(SHIZUKU_PACKAGE_ID, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(SHIZUKU_PACKAGE_ID, 0)
+            }
+            true
+        }.getOrDefault(false)
+    }
+
     fun readStorageOverview(root: File = sharedStorageRoot()): StorageOverview {
         return runCatching {
             val stat = StatFs(root.absolutePath)
@@ -151,6 +187,9 @@ object AndroidPlatformAdapters {
         runCatching {
             val pm = context.packageManager
             val rawPackages: List<PackageInfo> = queryInstalledPackages(pm, 0)
+            val lastUsedMap = queryLastUsedEpochMsByPackage(context)
+            val nowMs = System.currentTimeMillis()
+
             rawPackages.mapNotNull { info ->
                 val appInfo = info.applicationInfo ?: return@mapNotNull null
                 val isSystem = isSystemApplication(appInfo)
@@ -166,6 +205,15 @@ object AndroidPlatformAdapters {
                 }
                 val label = runCatching { pm.getApplicationLabel(appInfo).toString() }
                     .getOrDefault(info.packageName)
+
+                val daysSinceUsed: Int? = if (lastUsedMap.isNotEmpty()) {
+                    val lastUsed = lastUsedMap[info.packageName]?.takeIf { it > 0L }
+                        ?: info.firstInstallTime.takeIf { it > 0L }
+                    lastUsed?.let { (((nowMs - it).coerceAtLeast(0L)) / 86_400_000L).toInt() }
+                } else {
+                    null
+                }
+
                 info.packageName.lowercase() to InstalledPackageMeta(
                     packageName = info.packageName,
                     appLabel = label,
@@ -173,9 +221,29 @@ object AndroidPlatformAdapters {
                     versionName = info.versionName ?: "1.0",
                     apkPaths = apkPaths,
                     lastUpdatedEpochMs = info.lastUpdateTime,
-                    isSystemApp = isSystem
+                    isSystemApp = isSystem,
+                    daysSinceLastUsed = daysSinceUsed
                 )
             }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun queryLastUsedEpochMsByPackage(context: Context): Map<String, Long> {
+        if (!hasUsageStatsAccess(context)) return emptyMap()
+        return runCatching {
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                ?: return@runCatching emptyMap()
+            val now = System.currentTimeMillis()
+            val oneYearAgo = now - 365L * 86_400_000L
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_YEARLY, oneYearAgo, now).orEmpty()
+            val result = mutableMapOf<String, Long>()
+            for (stat in stats) {
+                val prev = result[stat.packageName] ?: 0L
+                if (stat.lastTimeUsed > prev) {
+                    result[stat.packageName] = stat.lastTimeUsed
+                }
+            }
+            result
         }.getOrDefault(emptyMap())
     }
 
@@ -384,7 +452,6 @@ object AndroidPlatformAdapters {
             }
 
             val cleanDir = File(context.cacheDir, "shared_clean").apply { mkdirs() }
-            // Prune cached scrubbed files older than 24 hours
             val cutoff = System.currentTimeMillis() - 86_400_000L
             cleanDir.listFiles()?.forEach { old ->
                 if (old.lastModified() < cutoff) old.delete()
@@ -421,6 +488,58 @@ object AndroidPlatformAdapters {
         }
     }
 
+    fun squeezePhotoFromUri(
+        context: Context,
+        sourceUri: Uri,
+        quarantineManager: TrashQuarantineManager,
+        preferWebp: Boolean = true
+    ): Result<MediaSqueezer.SqueezeResult> {
+        return runCatching {
+            val directPath = resolveFileSystemPath(context, sourceUri)
+            val targetFile = if (directPath != null && directPath.exists() && directPath.canWrite()) {
+                directPath
+            } else {
+                // Stage inside shared Pictures/ClearMySqueezed so original is safely quarantined
+                val displayName = resolveDisplayName(context, sourceUri)
+                val outDir = File(sharedStorageRoot(), "Pictures/ClearMySqueezed").apply { mkdirs() }
+                val staged = File(outDir, displayName)
+                val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
+                    ?: error("Could not read selected image")
+                staged.writeBytes(bytes)
+                staged
+            }
+            MediaSqueezer(quarantineManager).squeezePhoto(
+                sourceFile = targetFile,
+                qualityPercent = 80,
+                maxDimensionPx = 2560,
+                preferWebp = preferWebp
+            ).getOrThrow()
+        }
+    }
+
+    fun exportCleanupLogShareIntent(context: Context, plainTextLog: String): Result<Intent> {
+        return runCatching {
+            val logsDir = File(context.cacheDir, "exported_logs").apply { mkdirs() }
+            val logFile = File(logsDir, "clearmyandroid-cleanup-log.txt")
+            logFile.writeText(plainTextLog, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                logFile
+            )
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, plainTextLog)
+                clipData = ClipData.newRawUri("Cleanup Log", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            Intent.createChooser(send, "Export ClearMyAndroid Cleanup Log (.txt)").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+    }
+
     fun manageAllFilesIntent(context: Context): Intent {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Intent(
@@ -442,6 +561,11 @@ object AndroidPlatformAdapters {
 
     fun usageAccessSettingsIntent(): Intent {
         return Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    fun accessibilitySettingsIntent(): Intent {
+        return Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
@@ -500,6 +624,22 @@ object AndroidPlatformAdapters {
                 ?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 }
-        }.getOrNull() ?: uri.lastPathSegment ?: "selected_photo"
+        }.getOrNull() ?: uri.lastPathSegment ?: "selected_photo.jpg"
+    }
+
+    private fun resolveFileSystemPath(context: Context, uri: Uri): File? {
+        if (uri.scheme == "file") {
+            return uri.path?.let { File(it) }
+        }
+        return runCatching {
+            @Suppress("DEPRECATION")
+            val projection = arrayOf(MediaStore.MediaColumns.DATA)
+            context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val col = cursor.getColumnIndex(projection[0])
+                    if (col >= 0) cursor.getString(col)?.let { File(it) } else null
+                } else null
+            }
+        }.getOrNull()
     }
 }

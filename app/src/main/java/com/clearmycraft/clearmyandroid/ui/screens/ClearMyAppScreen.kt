@@ -1,5 +1,6 @@
 package com.clearmycraft.clearmyandroid.ui.screens
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
@@ -79,15 +81,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.clearmycraft.clearmyandroid.R
+import com.clearmycraft.clearmyandroid.core.automation.LowStorageThreshold
+import com.clearmycraft.clearmyandroid.core.automation.ScanScheduleCadence
 import com.clearmycraft.clearmyandroid.core.model.AppSection
+import com.clearmycraft.clearmyandroid.core.model.AppsFilterMode
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
 import com.clearmycraft.clearmyandroid.core.model.InstalledAppEntry
 import com.clearmycraft.clearmyandroid.core.model.PushSiteAuditRecord
 import com.clearmycraft.clearmyandroid.core.model.QuarantineEntry
 import com.clearmycraft.clearmyandroid.core.model.ShieldSubTab
+import com.clearmycraft.clearmyandroid.core.model.SpaceLensSubTab
 import com.clearmycraft.clearmyandroid.core.model.SpaceNode
 import com.clearmycraft.clearmyandroid.core.model.VaultSubTab
+import com.clearmycraft.clearmyandroid.core.safety.CleanupSessionRecord
 import com.clearmycraft.clearmyandroid.core.scanner.SpaceLensScanner
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
 import com.clearmycraft.clearmyandroid.ui.ClearMyUiState
@@ -109,12 +116,19 @@ fun ClearMyAppScreen(
     state: ClearMyUiState,
     onSelectSection: (AppSection) -> Unit,
     onSelectShieldSubTab: (ShieldSubTab) -> Unit,
+    onSelectSpaceLensSubTab: (SpaceLensSubTab) -> Unit,
     onSelectVaultSubTab: (VaultSubTab) -> Unit,
+    onSelectAppsFilter: (AppsFilterMode) -> Unit,
     onOpenTrashDirectly: () -> Unit,
     onRunScan: () -> Unit,
     onRequestStorageAccess: () -> Unit,
     onEnableNotificationShield: () -> Unit,
     onGrantUsageAccess: () -> Unit,
+    onEnableAccessibilityService: () -> Unit,
+    onToggleExperimentalCacheOptIn: (Boolean) -> Unit,
+    onStartExperimentalCacheSweep: () -> Unit,
+    onStopExperimentalCacheSweep: () -> Unit,
+    onUpdatePreviewSchedule: (ScanScheduleCadence, LowStorageThreshold) -> Unit,
     onToggleDemoMode: (Boolean) -> Unit,
     onToggleAutoSilenceScareware: (Boolean) -> Unit,
     onTogglePushSiteMute: (PushSiteAuditRecord, Boolean) -> Unit,
@@ -123,9 +137,13 @@ fun ClearMyAppScreen(
     onPickPhotoForExifScrub: () -> Unit,
     onSimulateDemoPhotoScrub: () -> Unit,
     onScrubAndShareCurrentPhoto: () -> Unit,
+    onPickPhotoToSqueeze: () -> Unit,
+    onSimulateDemoPhotoSqueeze: () -> Unit,
     onSanitizeClipboard: () -> Unit,
     onSanitizeCustomUrl: (String) -> Unit,
     onWipeClipboard: () -> Unit,
+    onExportHistoryPlainTextLog: () -> Unit,
+    onRestoreHistorySession: (CleanupSessionRecord) -> Unit,
     onToggleCategoryFilter: (CleanupCategory?) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onToggleItemChecked: (String) -> Unit,
@@ -305,7 +323,7 @@ fun ClearMyAppScreen(
                             item(key = "smart-search") {
                                 GlassSearchField(
                                     query = state.searchQuery,
-                                    placeholder = "Filter APKs, uninstalled corpses, logs…",
+                                    placeholder = "Filter APKs, uninstalled corpses, .trashed, logs…",
                                     palette = palette,
                                     onQueryChange = onSearchQueryChange
                                 )
@@ -373,6 +391,14 @@ fun ClearMyAppScreen(
                                 onScan = onRunScan
                             )
                         }
+                        item(key = "media-squeezer-card") {
+                            MediaSqueezerCard(
+                                state = state,
+                                palette = palette,
+                                onPickPhotoToSqueeze = onPickPhotoToSqueeze,
+                                onSimulateDemoSqueeze = onSimulateDemoPhotoSqueeze
+                            )
+                        }
                         if (items.isNotEmpty()) {
                             item(key = "declutter-bento") {
                                 CategoryBentoGrid(
@@ -424,9 +450,9 @@ fun ClearMyAppScreen(
                         if (snap == null) {
                             item(key = "spacelens-empty-scan") {
                                 SectionScannerHeroCard(
-                                    title = "Space Lens Storage Map",
+                                    title = "Space Lens & \"Other\" Explainer",
                                     heroBytes = 0L,
-                                    caption = "Run a local scan to map internal storage folders proportionally",
+                                    caption = "Run a local scan to map folders, explain \"Other\", and track growth trends",
                                     isScanning = state.isScanning,
                                     progress = state.scanProgress?.fraction ?: 0f,
                                     progressLabel = state.scanProgress?.stageTitle,
@@ -435,73 +461,117 @@ fun ClearMyAppScreen(
                                 )
                             }
                         } else {
-                            val currentNode = SpaceLensScanner.findNode(snap.spaceRoot, state.spaceLensCurrentPath)
-                                ?: snap.spaceRoot
-                            val crumbs = SpaceLensScanner.breadcrumbs(snap.spaceRoot, currentNode.path)
+                            item(key = "spacelens-subtabs") {
+                                SpaceLensSegmentedBar(
+                                    active = state.activeSpaceLensSubTab,
+                                    palette = palette,
+                                    onSelect = onSelectSpaceLensSubTab
+                                )
+                            }
 
-                            item(key = "spacelens-overview") {
-                                GlassCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    accentColor = palette.primary
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Row(
+                            when (state.activeSpaceLensSubTab) {
+                                SpaceLensSubTab.FOLDER_TREE -> {
+                                    val currentNode = SpaceLensScanner.findNode(snap.spaceRoot, state.spaceLensCurrentPath)
+                                        ?: snap.spaceRoot
+                                    val crumbs = SpaceLensScanner.breadcrumbs(snap.spaceRoot, currentNode.path)
+
+                                    item(key = "spacelens-overview") {
+                                        GlassCard(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            accentColor = palette.primary
                                         ) {
-                                            GradientByteHero(
-                                                bytes = currentNode.sizeBytes,
-                                                caption = "${currentNode.name} · ${currentNode.itemCount} files mapped",
-                                                palette = palette
-                                            )
-                                            StatusPill(
-                                                text = "${ByteFormatter.format(snap.storageOverview.freeBytes)} Free",
-                                                accent = palette.secondary
-                                            )
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(18.dp),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    GradientByteHero(
+                                                        bytes = currentNode.sizeBytes,
+                                                        caption = "${currentNode.name} · ${currentNode.itemCount} files mapped",
+                                                        palette = palette
+                                                    )
+                                                    StatusPill(
+                                                        text = "${ByteFormatter.format(snap.storageOverview.freeBytes)} Free",
+                                                        accent = palette.secondary
+                                                    )
+                                                }
+                                                if (snap.storageOverview.totalBytes > 0L) {
+                                                    ProportionalUsageBar(
+                                                        fraction = snap.storageOverview.usedFraction,
+                                                        palette = palette,
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        height = 9.dp
+                                                    )
+                                                    Text(
+                                                        text = "${ByteFormatter.format(snap.storageOverview.usedBytes)} used of ${ByteFormatter.format(snap.storageOverview.totalBytes)} device capacity",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = TextSecondary
+                                                    )
+                                                }
+                                            }
                                         }
-                                        if (snap.storageOverview.totalBytes > 0L) {
-                                            ProportionalUsageBar(
-                                                fraction = snap.storageOverview.usedFraction,
-                                                palette = palette,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                height = 9.dp
-                                            )
-                                            Text(
-                                                text = "${ByteFormatter.format(snap.storageOverview.usedBytes)} used of ${ByteFormatter.format(snap.storageOverview.totalBytes)} device capacity",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = TextSecondary
-                                            )
-                                        }
+                                    }
+
+                                    item(key = "spacelens-breadcrumbs") {
+                                        SpaceLensBreadcrumbBar(
+                                            crumbs = crumbs,
+                                            palette = palette,
+                                            onNavigate = onNavigateSpaceLens
+                                        )
+                                    }
+
+                                    val denom = currentNode.sizeBytes.coerceAtLeast(1L)
+                                    items(currentNode.children, key = { it.path }) { child ->
+                                        SpaceNodeRow(
+                                            node = child,
+                                            parentBytes = denom,
+                                            palette = palette,
+                                            onClick = {
+                                                if (child.isDirectory && child.children.isNotEmpty()) {
+                                                    onNavigateSpaceLens(child.path)
+                                                }
+                                            }
+                                        )
                                     }
                                 }
-                            }
 
-                            item(key = "spacelens-breadcrumbs") {
-                                SpaceLensBreadcrumbBar(
-                                    crumbs = crumbs,
-                                    palette = palette,
-                                    onNavigate = onNavigateSpaceLens
-                                )
-                            }
-
-                            val denom = currentNode.sizeBytes.coerceAtLeast(1L)
-                            items(currentNode.children, key = { it.path }) { child ->
-                                SpaceNodeRow(
-                                    node = child,
-                                    parentBytes = denom,
-                                    palette = palette,
-                                    onClick = {
-                                        if (child.isDirectory && child.children.isNotEmpty()) {
-                                            onNavigateSpaceLens(child.path)
+                                SpaceLensSubTab.OTHER_EXPLAINER -> {
+                                    if (snap.storageBugs.isNotEmpty()) {
+                                        item(key = "bugs-header") {
+                                            Text(
+                                                text = "KNOWN ANDROID STORAGE-BUG DETECTOR (${snap.storageBugs.size})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFFF59E0B)
+                                            )
+                                        }
+                                        items(snap.storageBugs, key = { it.id }) { bug ->
+                                            KnownStorageBugCard(bug = bug, palette = palette)
                                         }
                                     }
-                                )
+
+                                    item(key = "other-header") {
+                                        Text(
+                                            text = "PLAIN-LANGUAGE \"OTHER & SYSTEM\" BREAKDOWN",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.secondary
+                                        )
+                                    }
+                                    items(snap.systemBuckets, key = { it.id }) { bucket ->
+                                        SystemBucketExplainerCard(bucket = bucket, palette = palette)
+                                    }
+                                }
+
+                                SpaceLensSubTab.TRENDS -> {
+                                    item(key = "storage-trend-card") {
+                                        StorageTrendCard(trend = snap.storageTrend, palette = palette)
+                                    }
+                                }
                             }
                         }
                     }
@@ -512,6 +582,7 @@ fun ClearMyAppScreen(
                                 active = state.activeVaultSubTab,
                                 appCount = state.snapshot?.installedApps?.size ?: 0,
                                 trashCount = state.quarantineEntries.size,
+                                historyCount = state.cleanupHistorySessions.size,
                                 palette = palette,
                                 onSelect = onSelectVaultSubTab
                             )
@@ -520,17 +591,31 @@ fun ClearMyAppScreen(
                         when (state.activeVaultSubTab) {
                             VaultSubTab.APPS -> {
                                 val apps = state.snapshot?.installedApps.orEmpty()
+                                val unusedCount = apps.count { it.isUnusedOver60Days }
                                 val totalAppsFootprint = apps.sumOf { it.totalVisibleBytes }
                                 item(key = "apps-hero") {
                                     SectionScannerHeroCard(
-                                        title = "App Storage Manager",
+                                        title = "App Storage & Unused Finder",
                                         heroBytes = totalAppsFootprint,
-                                        caption = "${apps.size} user apps · 1-tap system Clear Cache or Uninstall",
+                                        caption = "${apps.size} user apps ($unusedCount unused 60+ days) · Cache & Archive",
                                         isScanning = state.isScanning,
                                         progress = state.scanProgress?.fraction ?: 0f,
                                         progressLabel = state.scanProgress?.stageTitle,
                                         palette = palette,
                                         onScan = onRunScan
+                                    )
+                                }
+                                item(key = "apps-filters-and-exp-cache") {
+                                    AppsFilterAndExperimentalCacheBar(
+                                        state = state,
+                                        unusedCount = unusedCount,
+                                        palette = palette,
+                                        onSelectFilter = onSelectAppsFilter,
+                                        onToggleExperimentalOptIn = onToggleExperimentalCacheOptIn,
+                                        onEnableAccessibility = onEnableAccessibilityService,
+                                        onGrantUsageAccess = onGrantUsageAccess,
+                                        onStartCacheSweep = onStartExperimentalCacheSweep,
+                                        onStopCacheSweep = onStopExperimentalCacheSweep
                                     )
                                 }
                                 if (apps.isNotEmpty()) {
@@ -543,10 +628,15 @@ fun ClearMyAppScreen(
                                         )
                                     }
                                     val q = state.searchQuery.trim().lowercase()
-                                    val filteredApps = if (q.isEmpty()) {
-                                        apps
+                                    val baseApps = if (state.activeAppsFilter == AppsFilterMode.UNUSED_60_DAYS) {
+                                        apps.filter { it.isUnusedOver60Days }
                                     } else {
-                                        apps.filter {
+                                        apps
+                                    }
+                                    val filteredApps = if (q.isEmpty()) {
+                                        baseApps
+                                    } else {
+                                        baseApps.filter {
                                             it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
                                         }
                                     }
@@ -614,7 +704,7 @@ fun ClearMyAppScreen(
                                     item(key = "trash-empty") {
                                         EmptyStateGlassCard(
                                             title = "Trash Quarantine is empty",
-                                            subtitle = "Items cleaned from Care or Declutter land here first so you can restore anything anytime.",
+                                            subtitle = "Items cleaned from Care, Declutter, or Media Squeezer land here first so you can restore anything anytime.",
                                             palette = palette
                                         )
                                     }
@@ -627,6 +717,19 @@ fun ClearMyAppScreen(
                                             onDelete = { onDeleteQuarantinePermanently(entry) }
                                         )
                                     }
+                                }
+                            }
+
+                            VaultSubTab.HISTORY -> {
+                                item(key = "cleanup-history-list") {
+                                    val activeIds = state.quarantineEntries.map { it.id }.toSet()
+                                    CleanupHistorySection(
+                                        sessions = state.cleanupHistorySessions,
+                                        activeQuarantineIds = activeIds,
+                                        palette = palette,
+                                        onExportPlainTextLog = onExportHistoryPlainTextLog,
+                                        onRestoreSession = onRestoreHistorySession
+                                    )
                                 }
                             }
                         }
@@ -674,6 +777,7 @@ fun ClearMyAppScreen(
             palette = palette,
             onDismiss = { onOpenSettingsSheet(false) },
             onToggleDemoMode = onToggleDemoMode,
+            onUpdateSchedule = onUpdatePreviewSchedule,
             onAddPath = onAddManualExclusion,
             onRemovePath = onRemovePathExclusion,
             onRemovePackage = onRemovePackageExclusion
@@ -686,18 +790,20 @@ private fun VaultSegmentedSubBar(
     active: VaultSubTab,
     appCount: Int,
     trashCount: Int,
+    historyCount: Int,
     palette: AuroraPalette,
     onSelect: (VaultSubTab) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         VaultSubTab.entries.forEach { tab ->
             val selected = tab == active
             val label = when (tab) {
                 VaultSubTab.APPS -> if (appCount > 0) "Apps ($appCount)" else "Apps"
-                VaultSubTab.TRASH -> if (trashCount > 0) "Trash Quarantine ($trashCount)" else "Trash Quarantine"
+                VaultSubTab.TRASH -> if (trashCount > 0) "Trash ($trashCount)" else "Trash"
+                VaultSubTab.HISTORY -> if (historyCount > 0) "History ($historyCount)" else "History"
             }
             Surface(
                 modifier = Modifier
@@ -718,7 +824,7 @@ private fun VaultSegmentedSubBar(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
                 )
             }
         }
@@ -837,7 +943,7 @@ private fun TopHeaderBar(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
-                    contentDescription = "Settings & Exclusions",
+                    contentDescription = "Settings & Schedule",
                     tint = TextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -1061,7 +1167,7 @@ private fun CleanupItemRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Checkbox(
                 checked = checked,
@@ -1075,7 +1181,7 @@ private fun CleanupItemRow(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = item.title,
@@ -1097,6 +1203,13 @@ private fun CleanupItemRow(
                         accent = if (isPreservedKeep) Color(0xFF34D399) else palette.secondary
                     )
                 }
+                Text(
+                    text = "Why safe: ${item.safetyReason}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Column(
                 horizontalAlignment = Alignment.End,
@@ -1260,6 +1373,15 @@ private fun InstalledAppCard(
     onOpenSettings: () -> Unit,
     onUninstall: () -> Unit
 ) {
+    val supportsAndroid15Archive = Build.VERSION.SDK_INT >= 35
+    val primaryBtnLabel = if (app.isUnusedOver60Days && supportsAndroid15Archive) {
+        "Archive / Info"
+    } else if (app.isUnusedOver60Days) {
+        "Archive / Cache"
+    } else {
+        "App Info & Cache"
+    }
+
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         accentColor = palette.primary,
@@ -1308,6 +1430,14 @@ private fun InstalledAppCard(
                         accent = palette.secondary
                     )
                 }
+                app.daysSinceUsed?.let { days ->
+                    if (days >= 60) {
+                        StatusPill(
+                            text = "Unused ${days}d",
+                            accent = Color(0xFFFB7185)
+                        )
+                    }
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1319,7 +1449,7 @@ private fun InstalledAppCard(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                 ) {
-                    Text("App Info & Cache", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    Text(primaryBtnLabel, style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                 }
                 OutlinedButton(
                     onClick = onUninstall,
@@ -1490,6 +1620,7 @@ private fun SettingsAndExclusionsDialog(
     palette: AuroraPalette,
     onDismiss: () -> Unit,
     onToggleDemoMode: (Boolean) -> Unit,
+    onUpdateSchedule: (ScanScheduleCadence, LowStorageThreshold) -> Unit,
     onAddPath: (String) -> Unit,
     onRemovePath: (String) -> Unit,
     onRemovePackage: (String) -> Unit
@@ -1500,14 +1631,23 @@ private fun SettingsAndExclusionsDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianElevated,
         title = {
-            Text("Privacy, Demo Mode & Exclusions", color = TextPrimary)
+            Text("Schedule, Privacy & Exclusions", color = TextPrimary)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    text = "Zero-Telemetry Proof: AndroidManifest.xml declares zero INTERNET or ACCESS_NETWORK_STATE permissions.",
+                    text = "Zero-Telemetry Proof: AndroidManifest.xml declares zero INTERNET or ACCESS_NETWORK_STATE permissions. Add the ClearMyAndroid Home-Screen Widget from your launcher anytime.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF34D399)
+                )
+
+                ScheduleSettingsControls(
+                    schedule = state.scheduleConfig,
+                    palette = palette,
+                    onUpdateSchedule = onUpdateSchedule
                 )
 
                 Row(
@@ -1517,7 +1657,7 @@ private fun SettingsAndExclusionsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Synthetic Demo Mode", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                        Text("Preview sample storage, scam push shield & adware timeline safely", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text("Preview sample storage, scam push shield & trends safely", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                     Switch(
                         checked = state.isDemoMode,

@@ -13,11 +13,18 @@ import com.clearmycraft.clearmyandroid.core.model.ScanSnapshot
 import com.clearmycraft.clearmyandroid.core.model.SpaceNode
 import com.clearmycraft.clearmyandroid.core.model.StorageOverview
 import com.clearmycraft.clearmyandroid.core.model.WebApkEntry
+import com.clearmycraft.clearmyandroid.core.safety.CleanedHistoryItem
+import com.clearmycraft.clearmyandroid.core.safety.CleanupSessionRecord
+import com.clearmycraft.clearmyandroid.core.scanner.FolderGrowthDelta
+import com.clearmycraft.clearmyandroid.core.scanner.StorageBugFinding
+import com.clearmycraft.clearmyandroid.core.scanner.StorageTrendReport
+import com.clearmycraft.clearmyandroid.core.scanner.SystemStorageExplainer
 
 /**
  * Synthetic showcase dataset modeling a 256 GB Android phone so users and CI reviewers
  * can explore Smart Care, Scam Push & Pop-Up Shield, CorpseFinder, Deep Messaging Cleaner,
- * Perceptual Photo Declutter, Space Lens, Apps, and Trash safely with zero real disk writes.
+ * Perceptual Photo Declutter, "Other" Storage Explainer, Storage Trends, Unused Apps (60+ days),
+ * Cleanup History, Media Squeezer, and Trash safely with zero real disk writes.
  */
 object DemoRepository {
 
@@ -70,7 +77,7 @@ object DemoRepository {
                 title = "Call of Duty Mobile Leftover Media",
                 subtitle = "Android/media/com.activision.callofduty.shooter · 342 orphaned files (uninstalled)",
                 category = CleanupCategory.APP_CORPSES,
-                sizeBytes = 3_284L * MB,
+                sizeBytes = 2_866L * MB,
                 lastModifiedEpochMs = nowMs - 62L * 86_400_000L,
                 isDirectory = true,
                 checkedByDefault = true,
@@ -104,7 +111,7 @@ object DemoRepository {
                 associatedPackage = "com.zhiliaoapp.musically"
             ),
 
-            // Expendable Junk & Logs
+            // Expendable Junk, Logs & Expired .trashed-* MediaStore Bug Orphans
             CleanupItem(
                 id = "demo-junk-1",
                 path = "/storage/emulated/0/DCIM/.thumbnails",
@@ -116,6 +123,17 @@ object DemoRepository {
                 isDirectory = true,
                 checkedByDefault = true,
                 badge = "Thumbnail Cache"
+            ),
+            CleanupItem(
+                id = "demo-junk-trashed",
+                path = "/storage/emulated/0/DCIM/Camera/.trashed-1721004000-PXL_RawClip.mp4",
+                title = ".trashed-1721004000-PXL_RawClip.mp4",
+                subtitle = "DCIM/Camera · Expired 68 days ago (MediaStore .trashed bug)",
+                category = CleanupCategory.EXPENDABLE_JUNK,
+                sizeBytes = 418L * MB,
+                lastModifiedEpochMs = nowMs - 68L * 86_400_000L,
+                checkedByDefault = true,
+                badge = "Expired .trashed Bug"
             ),
             CleanupItem(
                 id = "demo-junk-2",
@@ -169,7 +187,6 @@ object DemoRepository {
         )
 
         val declutterItems = listOf(
-            // Exact SHA-256 Duplicates (Original unchecked, copies checked!)
             CleanupItem(
                 id = "demo-dup-orig-1",
                 path = "/storage/emulated/0/DCIM/Camera/PXL_20260814_Sunset_4K.mp4",
@@ -210,7 +227,6 @@ object DemoRepository {
                 sha256Hex = "9f4c2a1e84b019c3d41e78a91b2201ff8821cc42771a0e55d99124ab881c4401"
             ),
 
-            // Perceptual 64-bit dHash Similar / Burst Photos (Sharpest best shot preserved!)
             CleanupItem(
                 id = "demo-burst-best-1",
                 path = "/storage/emulated/0/DCIM/Camera/PXL_20261103_Portrait_02.jpg",
@@ -248,7 +264,6 @@ object DemoRepository {
                 duplicateGroupId = "burst-a47c19e2"
             ),
 
-            // 2D Laplacian Blurry Photos
             CleanupItem(
                 id = "demo-blur-1",
                 path = "/storage/emulated/0/DCIM/Camera/PXL_20261029_NightStreet_Blur.jpg",
@@ -261,7 +276,6 @@ object DemoRepository {
                 badge = "Blurry Photo"
             ),
 
-            // Messaging Media Deep Cleaner (Sent copies & hidden .Statuses safe checked, received photos untouched!)
             CleanupItem(
                 id = "demo-msg-sent-vid",
                 path = "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent",
@@ -311,7 +325,6 @@ object DemoRepository {
                 badge = MessagingMediaBucket.VOICE_NOTES.label
             ),
 
-            // Large Videos (100 MB+)
             CleanupItem(
                 id = "demo-vid-1",
                 path = "/storage/emulated/0/DCIM/Camera/PXL_20261002_Concert_4K60.mp4",
@@ -324,7 +337,6 @@ object DemoRepository {
                 badge = "100 MB+ Video"
             ),
 
-            // Screenshots & Screen Recordings
             CleanupItem(
                 id = "demo-shot-rec",
                 path = "/storage/emulated/0/Movies/Screen recordings/Screen_recording_20261015_Demo.mp4",
@@ -384,7 +396,7 @@ object DemoRepository {
                             children = listOf(
                                 SpaceNode("org.telegram.messenger", "/storage/emulated/0/Android/media/org.telegram.messenger", 8_420L * MB, true, 2_190),
                                 SpaceNode("com.whatsapp", "/storage/emulated/0/Android/media/com.whatsapp", 7_110L * MB, true, 3_420),
-                                SpaceNode("com.activision.callofduty.shooter", "/storage/emulated/0/Android/media/com.activision.callofduty.shooter", 3_284L * MB, true, 342),
+                                SpaceNode("com.activision.callofduty.shooter", "/storage/emulated/0/Android/media/com.activision.callofduty.shooter", 2_866L * MB, true, 342),
                                 SpaceNode("com.instagram.android", "/storage/emulated/0/Android/media/com.instagram.android", 1_890L * MB, true, 210),
                                 SpaceNode("com.lemon.lvoverseas", "/storage/emulated/0/Android/media/com.lemon.lvoverseas", 1_420L * MB, true, 94)
                             )
@@ -445,7 +457,8 @@ object DemoRepository {
                 versionName = "11.6.1",
                 apkSizeBytes = 92L * MB,
                 sharedMediaBytes = 8_420L * MB,
-                lastUpdatedEpochMs = nowMs - 3L * 86_400_000L
+                lastUpdatedEpochMs = nowMs - 3L * 86_400_000L,
+                daysSinceUsed = 0
             ),
             InstalledAppEntry(
                 packageName = "com.whatsapp",
@@ -453,7 +466,8 @@ object DemoRepository {
                 versionName = "2.25.4.76",
                 apkSizeBytes = 114L * MB,
                 sharedMediaBytes = 7_110L * MB,
-                lastUpdatedEpochMs = nowMs - 2L * 86_400_000L
+                lastUpdatedEpochMs = nowMs - 2L * 86_400_000L,
+                daysSinceUsed = 1
             ),
             InstalledAppEntry(
                 packageName = "com.instagram.android",
@@ -461,7 +475,8 @@ object DemoRepository {
                 versionName = "364.0.0.42",
                 apkSizeBytes = 148L * MB,
                 sharedMediaBytes = 1_890L * MB,
-                lastUpdatedEpochMs = nowMs - 5L * 86_400_000L
+                lastUpdatedEpochMs = nowMs - 5L * 86_400_000L,
+                daysSinceUsed = 2
             ),
             InstalledAppEntry(
                 packageName = "com.spotify.music",
@@ -469,7 +484,8 @@ object DemoRepository {
                 versionName = "9.0.14",
                 apkSizeBytes = 136L * MB,
                 sharedMediaBytes = 1_240L * MB,
-                lastUpdatedEpochMs = nowMs - 6L * 86_400_000L
+                lastUpdatedEpochMs = nowMs - 6L * 86_400_000L,
+                daysSinceUsed = 4
             ),
             InstalledAppEntry(
                 packageName = "com.discord",
@@ -477,7 +493,8 @@ object DemoRepository {
                 versionName = "265.14",
                 apkSizeBytes = 162L * MB,
                 sharedMediaBytes = 420L * MB,
-                lastUpdatedEpochMs = nowMs - 8L * 86_400_000L
+                lastUpdatedEpochMs = nowMs - 8L * 86_400_000L,
+                daysSinceUsed = 68
             ),
             InstalledAppEntry(
                 packageName = "org.mozilla.firefox",
@@ -485,7 +502,8 @@ object DemoRepository {
                 versionName = "135.0.1",
                 apkSizeBytes = 128L * MB,
                 sharedMediaBytes = 42L * MB,
-                lastUpdatedEpochMs = nowMs - 4L * 86_400_000L
+                lastUpdatedEpochMs = nowMs - 4L * 86_400_000L,
+                daysSinceUsed = 94
             ),
             InstalledAppEntry(
                 packageName = "org.videolan.vlc",
@@ -493,7 +511,62 @@ object DemoRepository {
                 versionName = "3.6.3",
                 apkSizeBytes = 48L * MB,
                 sharedMediaBytes = 18L * MB,
-                lastUpdatedEpochMs = nowMs - 19L * 86_400_000L
+                lastUpdatedEpochMs = nowMs - 19L * 86_400_000L,
+                daysSinceUsed = 142
+            )
+        )
+
+        val overview = StorageOverview(
+            totalBytes = 256L * GB,
+            usedBytes = 184L * GB + 600L * MB,
+            freeBytes = 71L * GB + 400L * MB
+        )
+
+        val systemBuckets = SystemStorageExplainer().explainOtherAndSystem(
+            storageOverview = overview,
+            mappedSharedStorageBytes = spaceRoot.sizeBytes,
+            installedAppsApkBytes = installedApps.sumOf { it.apkSizeBytes },
+            corpseBytes = smartCareItems.filter { it.category == CleanupCategory.APP_CORPSES }.sumOf { it.sizeBytes },
+            messagingBytes = declutterItems.filter { it.category == CleanupCategory.MESSAGING_MEDIA }.sumOf { it.sizeBytes },
+            thumbnailAndTrashedBytes = 1_922L * MB
+        )
+
+        val storageBugs = listOf(
+            StorageBugFinding(
+                id = "bug-mediastore-trashed",
+                title = "Lingering .trashed-* MediaStore Orphans (68 Days Old)",
+                affectedBytes = 418L * MB,
+                affectedCount = 1,
+                explanation = "Android MediaStore trash sometimes fails to purge expired .trashed-* files after 30 days, leaving hidden orphan media on disk.",
+                recommendedAction = "Checked in Care → Expendable Junk & Logs for safe quarantine."
+            ),
+            StorageBugFinding(
+                id = "bug-oversized-thumbnails",
+                title = "Oversized .thumbnails Index Bloat",
+                affectedBytes = 1_504L * MB,
+                affectedCount = 6_452,
+                explanation = "Gallery thumbnail indexes have grown to 1.47 GB from previously deleted photos and videos.",
+                recommendedAction = "Clean .thumbnails in Care — active photo thumbnails regenerate on demand."
+            ),
+            StorageBugFinding(
+                id = "bug-unindexed-messaging",
+                title = "Hidden .nomedia Messaging Cache",
+                affectedBytes = 1_802L * MB,
+                affectedCount = 692,
+                explanation = "Hidden .nomedia markers hide Sent duplicate copies and .Statuses from your Gallery, inflating \"Other\" storage.",
+                recommendedAction = "Review Declutter → Messaging Deep Cleaner."
+            )
+        )
+
+        val storageTrend = StorageTrendReport(
+            previousScanEpochMs = nowMs - 7L * 86_400_000L,
+            currentScanEpochMs = nowMs,
+            totalUsedDeltaBytes = 1_268L * MB,
+            fastestGrowingBuckets = listOf(
+                FolderGrowthDelta("Android", 23_780L * MB, 24_600L * MB, 820L * MB),
+                FolderGrowthDelta("DCIM", 52_040L * MB, 52_400L * MB, 360L * MB),
+                FolderGrowthDelta("Download", 10_212L * MB, 10_300L * MB, 88L * MB),
+                FolderGrowthDelta("Movies", 18_900L * MB, 18_900L * MB, 0L)
             )
         )
 
@@ -582,11 +655,10 @@ object DemoRepository {
             webApks = webApks,
             adwareSuspects = adwareSuspects,
             recentPopupTimeline = recentPopupTimeline,
-            storageOverview = StorageOverview(
-                totalBytes = 256L * GB,
-                usedBytes = 184L * GB + 600L * MB,
-                freeBytes = 71L * GB + 400L * MB
-            ),
+            systemBuckets = systemBuckets,
+            storageBugs = storageBugs,
+            storageTrend = storageTrend,
+            storageOverview = overview,
             scannedAtEpochMs = nowMs,
             isDemoMode = true
         )
@@ -677,6 +749,29 @@ object DemoRepository {
             sizeBytes = 154L * MB,
             quarantinedAtEpochMs = nowMs - 3_600_000L * 18,
             isDirectory = false
+        )
+    )
+
+    fun initialCleanupHistorySessions(nowMs: Long = System.currentTimeMillis()): List<CleanupSessionRecord> = listOf(
+        CleanupSessionRecord(
+            sessionId = "demo-hist-1",
+            timestampEpochMs = nowMs - 3_600_000L * 5,
+            sectionTitle = "Smart Care",
+            totalBytes = 666L * MB,
+            items = listOf(
+                CleanedHistoryItem(
+                    quarantineId = "demo-trash-01",
+                    originalPath = "/storage/emulated/0/Android/media/com.snapchat.android",
+                    title = "Snapchat Leftover Media",
+                    sizeBytes = 512L * MB
+                ),
+                CleanedHistoryItem(
+                    quarantineId = "demo-trash-02",
+                    originalPath = "/storage/emulated/0/Download/discord_258_old.apk",
+                    title = "Discord (v258.9)",
+                    sizeBytes = 154L * MB
+                )
+            )
         )
     )
 }

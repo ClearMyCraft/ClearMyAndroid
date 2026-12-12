@@ -5,8 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.clearmycraft.clearmyandroid.core.automation.CacheAutomationCoordinator
+import com.clearmycraft.clearmyandroid.core.automation.CacheAutomationSessionState
+import com.clearmycraft.clearmyandroid.core.automation.LowStorageThreshold
+import com.clearmycraft.clearmyandroid.core.automation.PreviewScheduleSnapshot
+import com.clearmycraft.clearmyandroid.core.automation.PreviewScheduleStore
+import com.clearmycraft.clearmyandroid.core.automation.ScanScheduleCadence
 import com.clearmycraft.clearmyandroid.core.demo.DemoRepository
 import com.clearmycraft.clearmyandroid.core.model.AppSection
+import com.clearmycraft.clearmyandroid.core.model.AppsFilterMode
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
 import com.clearmycraft.clearmyandroid.core.model.PushSiteAuditRecord
@@ -14,10 +21,14 @@ import com.clearmycraft.clearmyandroid.core.model.QuarantineEntry
 import com.clearmycraft.clearmyandroid.core.model.ScanProgress
 import com.clearmycraft.clearmyandroid.core.model.ScanSnapshot
 import com.clearmycraft.clearmyandroid.core.model.ShieldSubTab
+import com.clearmycraft.clearmyandroid.core.model.SpaceLensSubTab
 import com.clearmycraft.clearmyandroid.core.model.VaultSubTab
 import com.clearmycraft.clearmyandroid.core.platform.AndroidPlatformAdapters
 import com.clearmycraft.clearmyandroid.core.privacy.ClipboardSanitizer
 import com.clearmycraft.clearmyandroid.core.privacy.PrivacyScrubber
+import com.clearmycraft.clearmyandroid.core.safety.CleanedHistoryItem
+import com.clearmycraft.clearmyandroid.core.safety.CleanupHistoryStore
+import com.clearmycraft.clearmyandroid.core.safety.CleanupSessionRecord
 import com.clearmycraft.clearmyandroid.core.safety.ExclusionStore
 import com.clearmycraft.clearmyandroid.core.safety.TrashQuarantineManager
 import com.clearmycraft.clearmyandroid.core.scanner.AppManagerScanner
@@ -25,9 +36,13 @@ import com.clearmycraft.clearmyandroid.core.scanner.CorpseScanner
 import com.clearmycraft.clearmyandroid.core.scanner.MediaDeclutterScanner
 import com.clearmycraft.clearmyandroid.core.scanner.SmartCareScanner
 import com.clearmycraft.clearmyandroid.core.scanner.SpaceLensScanner
+import com.clearmycraft.clearmyandroid.core.scanner.StorageTrendStore
+import com.clearmycraft.clearmyandroid.core.scanner.SystemStorageExplainer
 import com.clearmycraft.clearmyandroid.core.shield.PushActionBridge
 import com.clearmycraft.clearmyandroid.core.shield.PushAuditStore
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.service.ScanSchedulerJobService
+import com.clearmycraft.clearmyandroid.widget.ClearMyAppWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,18 +60,35 @@ data class InspectedPhotoState(
     val lastActionSummary: String? = null
 )
 
+data class MediaSqueezeUiSummary(
+    val fileName: String,
+    val beforeBytes: Long,
+    val afterBytes: Long,
+    val savedPercent: Int,
+    val quarantineId: String
+)
+
 data class ClearMyUiState(
     val activeSection: AppSection = AppSection.SMART_CARE,
     val activeShieldSubTab: ShieldSubTab = ShieldSubTab.PUSH_SHIELD,
+    val activeSpaceLensSubTab: SpaceLensSubTab = SpaceLensSubTab.FOLDER_TREE,
     val activeVaultSubTab: VaultSubTab = VaultSubTab.APPS,
+    val activeAppsFilter: AppsFilterMode = AppsFilterMode.ALL,
     val isDemoMode: Boolean = false,
     val hasFullStorageAccess: Boolean = false,
     val hasPartialMediaAccess: Boolean = false,
     val isNotificationShieldEnabled: Boolean = false,
     val hasUsageStatsAccess: Boolean = false,
+    val isCacheAccessibilityEnabled: Boolean = false,
+    val isShizukuInstalled: Boolean = false,
+    val experimentalCacheOptIn: Boolean = false,
+    val cacheAutomationSession: CacheAutomationSessionState? = null,
+    val scheduleConfig: PreviewScheduleSnapshot = PreviewScheduleSnapshot(),
     val autoSilenceScareware: Boolean = true,
     val pushAuditRecords: List<PushSiteAuditRecord> = emptyList(),
+    val cleanupHistorySessions: List<CleanupSessionRecord> = emptyList(),
     val inspectedPhoto: InspectedPhotoState? = null,
+    val lastSqueezeSummary: MediaSqueezeUiSummary? = null,
     val clipboardPreviewResult: ClipboardSanitizer.SanitizeResult? = null,
     val isScanning: Boolean = false,
     val scanProgress: ScanProgress? = null,
@@ -77,9 +109,13 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     private val exclusionStore = ExclusionStore(AndroidPlatformAdapters.exclusionsFile(application))
     private val quarantineManager = TrashQuarantineManager(AndroidPlatformAdapters.quarantineDirectory(application))
     private val pushAuditStore = PushAuditStore(AndroidPlatformAdapters.pushAuditFile(application))
+    private val scheduleStore = PreviewScheduleStore(AndroidPlatformAdapters.scheduleConfigFile(application))
+    private val historyStore = CleanupHistoryStore(AndroidPlatformAdapters.cleanupHistoryFile(application))
+    private val trendStore = StorageTrendStore(AndroidPlatformAdapters.storageTrendsFile(application))
 
     private val demoQuarantine = mutableListOf<QuarantineEntry>()
     private val demoPushRecords = mutableListOf<PushSiteAuditRecord>()
+    private val demoHistorySessions = mutableListOf<CleanupSessionRecord>()
 
     private val _uiState = MutableStateFlow(ClearMyUiState())
     val uiState: StateFlow<ClearMyUiState> = _uiState.asStateFlow()
@@ -91,6 +127,11 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 if (!_uiState.value.isDemoMode) {
                     refreshPushRecordsOnly()
                 }
+            }
+        }
+        viewModelScope.launch {
+            CacheAutomationCoordinator.session.collect { sess ->
+                _uiState.update { it.copy(cacheAutomationSession = sess) }
             }
         }
     }
@@ -112,6 +153,8 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         val partial = AndroidPlatformAdapters.hasPartialMediaAccess(ctx)
         val notifEnabled = AndroidPlatformAdapters.isNotificationListenerEnabled(ctx)
         val usageEnabled = AndroidPlatformAdapters.hasUsageStatsAccess(ctx)
+        val a11yEnabled = AndroidPlatformAdapters.isCacheAccessibilityServiceEnabled(ctx)
+        val shizuku = AndroidPlatformAdapters.isShizukuInstalled(ctx)
 
         val isDemo = _uiState.value.isDemoMode
         val trashEntries = if (isDemo) demoQuarantine.toList() else quarantineManager.listEntries()
@@ -120,10 +163,20 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         } else {
             pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds())
         }
+        val historyEntries = if (isDemo) {
+            demoHistorySessions.toList()
+        } else {
+            historyStore.listSessions()
+        }
         val autoSilence = if (isDemo) {
             _uiState.value.autoSilenceScareware
         } else {
             pushAuditStore.isAutoSilenceScarewareEnabled()
+        }
+        val sched = if (isDemo) {
+            _uiState.value.scheduleConfig
+        } else {
+            scheduleStore.read()
         }
 
         _uiState.update { state ->
@@ -132,8 +185,12 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 hasPartialMediaAccess = partial,
                 isNotificationShieldEnabled = notifEnabled,
                 hasUsageStatsAccess = usageEnabled,
+                isCacheAccessibilityEnabled = a11yEnabled,
+                isShizukuInstalled = shizuku,
+                scheduleConfig = sched,
                 autoSilenceScareware = autoSilence,
                 pushAuditRecords = pushEntries,
+                cleanupHistorySessions = historyEntries,
                 quarantineEntries = trashEntries,
                 excludedPaths = exclusionStore.excludedPaths(),
                 excludedPackages = exclusionStore.excludedPackages()
@@ -176,8 +233,79 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(activeShieldSubTab = subTab, statusBannerMessage = null) }
     }
 
+    fun selectSpaceLensSubTab(subTab: SpaceLensSubTab) {
+        _uiState.update { it.copy(activeSpaceLensSubTab = subTab, statusBannerMessage = null) }
+    }
+
     fun selectVaultSubTab(subTab: VaultSubTab) {
         _uiState.update { it.copy(activeVaultSubTab = subTab, searchQuery = "", statusBannerMessage = null) }
+    }
+
+    fun selectAppsFilter(filter: AppsFilterMode) {
+        _uiState.update { it.copy(activeAppsFilter = filter) }
+    }
+
+    fun setExperimentalCacheOptIn(enabled: Boolean) {
+        if (!enabled) {
+            CacheAutomationCoordinator.cancelSession()
+        }
+        _uiState.update { it.copy(experimentalCacheOptIn = enabled) }
+    }
+
+    fun startExperimentalCacheSweep(onLaunchFirstSettingsIntent: (Intent) -> Unit) {
+        val state = _uiState.value
+        val topPackages = state.snapshot?.installedApps
+            ?.take(5)
+            ?.map { it.packageName }
+            .orEmpty()
+        if (topPackages.isEmpty()) return
+
+        if (state.isDemoMode) {
+            _uiState.update {
+                it.copy(
+                    statusBannerMessage = "Demo Mode: Simulated opt-in Clear Cache sweep across ${topPackages.size} apps (CacheLabelSafetyGuard verified)."
+                )
+            }
+            return
+        }
+
+        val firstPkg = CacheAutomationCoordinator.startSession(topPackages) ?: return
+        onLaunchFirstSettingsIntent(AndroidPlatformAdapters.appDetailsSettingsIntent(firstPkg))
+    }
+
+    fun stopExperimentalCacheSweep() {
+        CacheAutomationCoordinator.cancelSession()
+        _uiState.update { it.copy(statusBannerMessage = "Stopped opt-in cache clearing session.") }
+    }
+
+    fun updatePreviewSchedule(cadence: ScanScheduleCadence, threshold: LowStorageThreshold) {
+        val ctx = getApplication<Application>()
+        if (_uiState.value.isDemoMode) {
+            _uiState.update {
+                it.copy(
+                    scheduleConfig = it.scheduleConfig.copy(
+                        cadence = cadence,
+                        lowStorageThreshold = threshold
+                    ),
+                    statusBannerMessage = "Scheduled read-only preview scan: ${cadence.label} (alert < ${threshold.label} free)."
+                )
+            }
+            return
+        }
+
+        val updated = scheduleStore.updatePreferences(cadence, threshold)
+        runCatching { ScanSchedulerJobService.syncSchedule(ctx, cadence) }
+        ClearMyAppWidgetProvider.updateAllWidgets(ctx)
+        _uiState.update {
+            it.copy(
+                scheduleConfig = updated,
+                statusBannerMessage = if (cadence == ScanScheduleCadence.OFF) {
+                    "Scheduled preview scans turned off."
+                } else {
+                    "Scheduled ${cadence.label.lowercase()} read-only preview scans (low-storage alert < ${threshold.label})."
+                }
+            )
+        }
     }
 
     fun setSearchQuery(query: String) {
@@ -262,18 +390,8 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
             }
         } else {
             _uiState.update {
-                it.copy(statusBannerMessage = "Cached Unsubscribe expired — tap Channel Settings to block ${record.domain} permanently.")
+                it.copy(statusBannerMessage = "Cached Unsubscribe expired — tap Kill Channel to block ${record.domain} permanently.")
             }
-        }
-    }
-
-    fun clearPushAuditLog() {
-        if (_uiState.value.isDemoMode) {
-            demoPushRecords.clear()
-            _uiState.update { it.copy(pushAuditRecords = emptyList(), statusBannerMessage = "Cleared demo push audit log.") }
-        } else {
-            pushAuditStore.clearAll()
-            refreshPushRecordsOnly()
         }
     }
 
@@ -362,6 +480,67 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun squeezeSelectedPhoto(uri: Uri) {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val res = withContext(Dispatchers.IO) {
+                AndroidPlatformAdapters.squeezePhotoFromUri(ctx, uri, quarantineManager, preferWebp = true)
+            }
+            res.fold(
+                onSuccess = { sq ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            lastSqueezeSummary = MediaSqueezeUiSummary(
+                                fileName = sq.outputFile.name,
+                                beforeBytes = sq.beforeBytes,
+                                afterBytes = sq.afterBytes,
+                                savedPercent = sq.savedPercent,
+                                quarantineId = sq.quarantineEntryId
+                            ),
+                            quarantineEntries = quarantineManager.listEntries(),
+                            statusBannerMessage = "Squeezed ${sq.outputFile.name}: ${ByteFormatter.format(sq.beforeBytes)} → ${ByteFormatter.format(sq.afterBytes)} (-${sq.savedPercent}%, original saved in Trash)."
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(statusBannerMessage = "Media Squeezer: ${err.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    fun simulateDemoPhotoSqueeze() {
+        val before = 12_800_000L
+        val after = 2_180_000L
+        val qId = "demo-squeeze-${UUID.randomUUID().toString().take(6)}"
+        val qEntry = QuarantineEntry(
+            id = qId,
+            quarantinedFileName = "${qId}_PXL_20261110_Panorama_48MP.jpg",
+            originalPath = "/storage/emulated/0/DCIM/Camera/PXL_20261110_Panorama_48MP.jpg",
+            title = "PXL_20261110_Panorama_48MP.jpg (Pre-Squeeze Original)",
+            categoryName = "Media Squeezer Original",
+            sizeBytes = before,
+            quarantinedAtEpochMs = System.currentTimeMillis(),
+            isDirectory = false
+        )
+        demoQuarantine.add(0, qEntry)
+        _uiState.update {
+            it.copy(
+                lastSqueezeSummary = MediaSqueezeUiSummary(
+                    fileName = "PXL_20261110_Panorama_48MP.webp",
+                    beforeBytes = before,
+                    afterBytes = after,
+                    savedPercent = 83,
+                    quarantineId = qId
+                ),
+                quarantineEntries = demoQuarantine.toList(),
+                statusBannerMessage = "Squeezed 48 MP Panorama: 12.2 MB → 2.1 MB (-83%) · Original backed up to Trash."
+            )
+        }
+    }
+
     fun sanitizeSystemClipboard() {
         val ctx = getApplication<Application>()
         if (_uiState.value.isDemoMode) {
@@ -412,12 +591,69 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun exportCleanupHistoryLog(onChooserReady: (Intent) -> Unit) {
+        val ctx = getApplication<Application>()
+        val state = _uiState.value
+        val activeIds = state.quarantineEntries.map { it.id }.toSet()
+        val textLog = historyStore.formatPlainTextLog(
+            sessions = state.cleanupHistorySessions,
+            activeQuarantineIds = activeIds
+        )
+        AndroidPlatformAdapters.exportCleanupLogShareIntent(ctx, textLog).fold(
+            onSuccess = { chooser -> onChooserReady(chooser) },
+            onFailure = { err ->
+                _uiState.update { it.copy(statusBannerMessage = "Export failed: ${err.message}") }
+            }
+        )
+    }
+
+    fun restoreHistorySession(session: CleanupSessionRecord) {
+        val state = _uiState.value
+        val activeMap = state.quarantineEntries.associateBy { it.id }
+        val restorableEntries = session.items.mapNotNull { activeMap[it.quarantineId] }
+        if (restorableEntries.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "Items from this session were already restored or emptied.") }
+            return
+        }
+
+        if (state.isDemoMode) {
+            val restoreIds = restorableEntries.map { it.id }.toSet()
+            demoQuarantine.removeAll { it.id in restoreIds }
+            _uiState.update {
+                it.copy(
+                    quarantineEntries = demoQuarantine.toList(),
+                    statusBannerMessage = "Restored ${restorableEntries.size} items from ${session.sectionTitle} session."
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            var restoredCount = 0
+            withContext(Dispatchers.IO) {
+                for (entry in restorableEntries) {
+                    if (quarantineManager.restore(entry.id).isSuccess) {
+                        restoredCount++
+                    }
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    quarantineEntries = quarantineManager.listEntries(),
+                    statusBannerMessage = "Restored $restoredCount items from ${session.sectionTitle} session."
+                )
+            }
+        }
+    }
+
     fun setDemoMode(enabled: Boolean) {
         if (enabled) {
             demoQuarantine.clear()
             demoQuarantine.addAll(DemoRepository.initialQuarantineEntries())
             demoPushRecords.clear()
             demoPushRecords.addAll(DemoRepository.initialPushAuditRecords())
+            demoHistorySessions.clear()
+            demoHistorySessions.addAll(DemoRepository.initialCleanupHistorySessions())
             val demoSnap = DemoRepository.buildSnapshot()
             val defaults = demoSnap.allCleanupItems
                 .filter { it.checkedByDefault }
@@ -430,10 +666,21 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     scanProgress = null,
                     snapshot = demoSnap,
                     checkedItemIds = defaults,
+                    scheduleConfig = PreviewScheduleSnapshot(
+                        cadence = ScanScheduleCadence.DAILY,
+                        lowStorageThreshold = LowStorageThreshold.GB_10,
+                        lastPreviewReclaimableBytes = defaults.sumOf { id ->
+                            demoSnap.allCleanupItems.firstOrNull { it.id == id }?.sizeBytes ?: 0L
+                        },
+                        lastFreeBytes = demoSnap.storageOverview.freeBytes,
+                        lastTotalBytes = demoSnap.storageOverview.totalBytes,
+                        lastRunEpochMs = System.currentTimeMillis() - 3_600_000L * 4
+                    ),
                     pushAuditRecords = demoPushRecords.toList(),
+                    cleanupHistorySessions = demoHistorySessions.toList(),
                     spaceLensCurrentPath = demoSnap.spaceRoot.path,
                     quarantineEntries = demoQuarantine.toList(),
-                    statusBannerMessage = "Demo Mode active — synthetic storage, scam push shield & adware timeline loaded."
+                    statusBannerMessage = "Demo Mode active — synthetic storage, shield, trends & history loaded."
                 )
             }
         } else {
@@ -443,8 +690,11 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     snapshot = null,
                     checkedItemIds = emptySet(),
                     inspectedPhoto = null,
+                    lastSqueezeSummary = null,
                     clipboardPreviewResult = null,
+                    scheduleConfig = scheduleStore.read(),
                     quarantineEntries = quarantineManager.listEntries(),
+                    cleanupHistorySessions = historyStore.listSessions(),
                     pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds()),
                     statusBannerMessage = "Switched to live device mode."
                 )
@@ -462,15 +712,15 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         if (_uiState.value.isDemoMode) {
             viewModelScope.launch {
                 val stages = listOf(
-                    ScanProgress("Smart Care · Sweeping APK installers & corpses", "Download/", 0.22f),
+                    ScanProgress("Smart Care · Sweeping APKs, corpses & .trashed orphans", "Download/", 0.22f),
                     ScanProgress("Shield · Auditing WebAPKs & overlay adware", "PackageManager", 0.48f),
                     ScanProgress("Declutter · SHA-256, 64-bit dHash & chat media", "DCIM & Android/media", 0.76f),
-                    ScanProgress("Space Lens · Mapping folder hierarchy", "/storage/emulated/0", 0.94f)
+                    ScanProgress("Space Lens · Explaining \"Other\" & folder trends", "/storage/emulated/0", 0.94f)
                 )
                 _uiState.update { it.copy(isScanning = true, statusBannerMessage = null) }
                 for (stage in stages) {
                     _uiState.update { it.copy(scanProgress = stage) }
-                    delay(160L)
+                    delay(150L)
                 }
                 val snap = DemoRepository.buildSnapshot()
                 val defaults = snap.allCleanupItems.filter { it.checkedByDefault }.map { it.id }.toSet()
@@ -504,42 +754,71 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 val pkgProvider = AndroidPlatformAdapters.installedPackagesProvider(ctx)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Smart Care · APKs, logs & empty folders", root.absolutePath, 0.20f))
+                    it.copy(scanProgress = ScanProgress("Smart Care · APKs, logs & empty folders", root.absolutePath, 0.18f))
                 }
                 val smartScanner = SmartCareScanner(apkReader, pkgProvider, exclusionStore)
                 val baseSmartItems = smartScanner.scan(root)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("CorpseFinder · Uninstalled app leftovers", "Android/media", 0.40f))
+                    it.copy(scanProgress = ScanProgress("CorpseFinder & MediaStore Bug Detector", "Android/media", 0.38f))
                 }
                 val corpseItems = CorpseScanner(pkgProvider, exclusionStore).scan(root)
+                val explainer = SystemStorageExplainer()
+                val (bugFindings, trashedOrphanItems) = explainer.detectKnownStorageBugs(root)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Shield · Auditing WebAPKs & pop-up adware", "PackageManager", 0.58f))
+                    it.copy(scanProgress = ScanProgress("Shield · Auditing WebAPKs & pop-up adware", "PackageManager", 0.56f))
                 }
                 val webApks = AndroidPlatformAdapters.scanInstalledWebApks(ctx)
                 val (adwareSuspects, popupTimeline) = AndroidPlatformAdapters.scanAdwareAndPopupTimeline(ctx)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Declutter · SHA-256, dHash bursts & messaging", "DCIM & Media", 0.78f))
+                    it.copy(scanProgress = ScanProgress("Declutter · SHA-256, dHash bursts & messaging", "DCIM & Media", 0.76f))
                 }
                 val declutterItems = MediaDeclutterScanner(exclusionStore = exclusionStore).scan(root)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Space Lens & Apps · Sizing storage tree", root.absolutePath, 0.92f))
+                    it.copy(scanProgress = ScanProgress("Space Lens, Apps & Storage Trends", root.absolutePath, 0.92f))
                 }
                 val spaceTree = SpaceLensScanner().scan(root, "Internal Storage")
                 val apps = AppManagerScanner(pkgProvider).scan(root)
                 val overview = AndroidPlatformAdapters.readStorageOverview(root)
+                val trendReport = trendStore.recordAndComputeTrend(overview.usedBytes, spaceTree)
+
+                val mergedSmart = (corpseItems + baseSmartItems + trashedOrphanItems)
+                    .distinctBy { it.path }
+                    .sortedByDescending { it.sizeBytes }
+
+                val systemBuckets = explainer.explainOtherAndSystem(
+                    storageOverview = overview,
+                    mappedSharedStorageBytes = spaceTree.sizeBytes,
+                    installedAppsApkBytes = apps.sumOf { it.apkSizeBytes },
+                    corpseBytes = corpseItems.sumOf { it.sizeBytes },
+                    messagingBytes = declutterItems.filter { it.category == CleanupCategory.MESSAGING_MEDIA }.sumOf { it.sizeBytes },
+                    thumbnailAndTrashedBytes = mergedSmart.filter { it.category == CleanupCategory.EXPENDABLE_JUNK }.sumOf { it.sizeBytes }
+                )
+
+                val previewReclaimable = (mergedSmart + declutterItems)
+                    .filter { it.checkedByDefault }
+                    .sumOf { it.sizeBytes }
+                scheduleStore.recordPreviewResult(
+                    reclaimableBytes = previewReclaimable,
+                    freeBytes = overview.freeBytes,
+                    totalBytes = overview.totalBytes
+                )
+                ClearMyAppWidgetProvider.updateAllWidgets(ctx)
 
                 ScanSnapshot(
-                    smartCareItems = (corpseItems + baseSmartItems).sortedByDescending { it.sizeBytes },
+                    smartCareItems = mergedSmart,
                     declutterItems = declutterItems,
                     spaceRoot = spaceTree,
                     installedApps = apps,
                     webApks = webApks,
                     adwareSuspects = adwareSuspects,
                     recentPopupTimeline = popupTimeline,
+                    systemBuckets = systemBuckets,
+                    storageBugs = bugFindings,
+                    storageTrend = trendReport,
                     storageOverview = overview,
                     scannedAtEpochMs = System.currentTimeMillis(),
                     isDemoMode = false
@@ -557,8 +836,10 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     scanProgress = null,
                     snapshot = snapshot,
                     checkedItemIds = defaultChecked,
+                    scheduleConfig = scheduleStore.read(),
                     spaceLensCurrentPath = snapshot.spaceRoot.path,
                     quarantineEntries = quarantineManager.listEntries(),
+                    cleanupHistorySessions = historyStore.listSessions(),
                     pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds())
                 )
             }
@@ -649,8 +930,18 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             demoQuarantine.addAll(0, addedEntries)
-            val removedIds = candidates.map { it.id }.toSet()
             val freedBytes = candidates.sumOf { it.sizeBytes }
+            val sessionRec = CleanupSessionRecord(
+                sessionId = "demo-sess-${UUID.randomUUID().toString().take(6)}",
+                timestampEpochMs = now,
+                sectionTitle = section.title,
+                totalBytes = freedBytes,
+                items = addedEntries.map { qe ->
+                    CleanedHistoryItem(qe.id, qe.originalPath, qe.title, qe.sizeBytes)
+                }
+            )
+            demoHistorySessions.add(0, sessionRec)
+            val removedIds = candidates.map { it.id }.toSet()
             _uiState.update { cur ->
                 cur.copy(
                     snapshot = snap.copy(
@@ -659,7 +950,8 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     ),
                     checkedItemIds = cur.checkedItemIds - removedIds,
                     quarantineEntries = demoQuarantine.toList(),
-                    statusBannerMessage = "Moved ${candidates.size} items (${ByteFormatter.format(freedBytes)}) to Trash Quarantine."
+                    cleanupHistorySessions = demoHistorySessions.toList(),
+                    statusBannerMessage = "Moved ${candidates.size} items (${ByteFormatter.format(freedBytes)}) to Trash & recorded in History."
                 )
             }
             return
@@ -667,14 +959,33 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             val movedIds = mutableSetOf<String>()
+            val historyItems = mutableListOf<CleanedHistoryItem>()
             var movedBytes = 0L
             withContext(Dispatchers.IO) {
                 for (item in candidates) {
                     val result = quarantineManager.quarantine(item)
-                    if (result.isSuccess) {
+                    val entry = result.getOrNull()
+                    if (entry != null) {
                         movedIds += item.id
                         movedBytes += item.sizeBytes
+                        historyItems += CleanedHistoryItem(
+                            quarantineId = entry.id,
+                            originalPath = entry.originalPath,
+                            title = entry.title,
+                            sizeBytes = entry.sizeBytes
+                        )
                     }
+                }
+                if (historyItems.isNotEmpty()) {
+                    historyStore.recordSession(
+                        CleanupSessionRecord(
+                            sessionId = UUID.randomUUID().toString().take(10),
+                            timestampEpochMs = System.currentTimeMillis(),
+                            sectionTitle = section.title,
+                            totalBytes = movedBytes,
+                            items = historyItems
+                        )
+                    )
                 }
             }
             _uiState.update { cur ->
@@ -686,6 +997,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     ),
                     checkedItemIds = cur.checkedItemIds - movedIds,
                     quarantineEntries = quarantineManager.listEntries(),
+                    cleanupHistorySessions = historyStore.listSessions(),
                     statusBannerMessage = if (movedIds.isNotEmpty()) {
                         "Moved ${movedIds.size} items (${ByteFormatter.format(movedBytes)}) to Trash Quarantine."
                     } else {

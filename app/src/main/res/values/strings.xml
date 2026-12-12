@@ -4,4 +4,12 @@
     <string name="tagline">Provably offline phone cleaner, scam push shield &amp; Space Lens</string>
     <string name="push_shield_service_name">ClearMyAndroid Scam Push Shield</string>
     <string name="share_clean_label">Share Clean (Strip EXIF)</string>
+    <string name="cache_accessibility_label">ClearMyAndroid Cache Helper (Opt-In Experimental)</string>
+    <string name="cache_accessibility_description">Opt-in experimental helper that taps only the Clear Cache button on system App Info screens when explicitly started by you. Inert (0% CPU) at all other times and hard-blocked from tapping Clear Data or Clear Storage.</string>
+    <string name="widget_name">ClearMyAndroid Storage</string>
+    <string name="widget_description">Displays live free storage, last preview scan reclaimable space, and a 1-tap Scan Now launcher.</string>
+    <string name="widget_header">CLEARMYANDROID · OFFLINE</string>
+    <string name="widget_free_placeholder">Storage Ready</string>
+    <string name="widget_reclaim_placeholder">Tap Scan Now to inspect</string>
+    <string name="widget_scan_now">Scan Now</string>
 </resources>

@@ -6,14 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Scam Push & Pop-Up Shield (`PushShieldService`, `BrowserPushScanner`, `WebApkScanner`, `AdwareDetectiveScanner`)**: Local browser web-push origin extraction (`web:` channels, `p#`/`n#` tags, subText), offline scareware & captcha-trap heuristic scoring, auto-silence toggle, 1-tap native browser Unsubscribe & Channel Kill-Switch, sneaky `WebAPK` / fake PWA scanner, and 30-minute foreground mystery pop-up timeline + blank-label / hidden-launcher / `SYSTEM_ALERT_WINDOW` adware audit.
+- **Messaging Media Deep Cleaner (`MessagingCleanerScanner`)**: Separates WhatsApp, WhatsApp Business, Telegram, and Signal `Sent` copies, hidden `.Statuses` caches, stickers/GIFs, voice notes, and large chat videos while leaving received personal photos untouched.
+- **Perceptual Photo Declutter & Reversible Media Squeezer (`PerceptualHasher`, `MediaSqueezer`)**: 64-bit `dHash` burst photo clustering keeping the sharpest shot, 2D Laplacian variance blur detection, screen recording categorization, and reversible 80% lossy photo compression backed up to `.ClearMyTrash`.
+- **Lossless EXIF / GPS Scrubber & Clipboard Sanitizer (`PrivacyScrubber`, `ClipboardSanitizer`, `ShareCleanActivity`)**: Strips EXIF, GPS, XMP, and IPTC metadata losslessly from JPEG/PNG/WebP containers in-app or via Android's `ACTION_SEND` Share Sheet (*"Share Clean (Strip EXIF)"*), plus 1-tap tracking parameter removal (`utm_*`, `fbclid`, `gclid`, `igshid`, `si`).
+- **`"Other / System"` Storage Explainer, Bug Detector & Trends (`SystemStorageExplainer`, `StorageTrendStore`)**: Plain-language breakdown of unmapped phone storage, lingering 30+ day `.trashed-*` MediaStore orphan detector, and *"What Grew Since Last Scan"* folder growth deltas.
+- **Scheduled Read-Only Preview Scans, Home-Screen Widget, History & Unused Apps**: Pure platform `JobScheduler` Daily/Weekly read-only preview alerts with configurable low-storage thresholds (`5 GB` / `10 GB` / `20 GB`), `ClearMyAppWidgetProvider` dark-glass widget, `CleanupHistoryStore` with 1-tap session restore and `.txt` log export, *"Why this is safe"* item explanations, 60+ day unused app finder, and opt-in experimental Accessibility cache clearing guarded by `CacheLabelSafetyGuard` + `moe.shizuku.privileged.api` detection.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added
-- **Zero-Telemetry Privacy Guarantee**: Zero `android.permission.INTERNET` or `ACCESS_NETWORK_STATE` permissions in `AndroidManifest.xml`, enforced automatically by `ManifestPrivacyTest`, with Google Play `dependenciesInfo` metadata disabled for F-Droid compatibility.
-- **Smart Care Engine (`SmartCareScanner`)**: Orphaned `.apk` / `.apks` / `.xapk` installer classification (*Already Installed*, *Outdated Version*, *Standalone APK*), `.thumbnails` and `.tmp`/`.log`/`.bak`/crash-dump detection, and bottom-up cascading empty directory pruning.
-- **CorpseFinder (`CorpseScanner`)**: Cross-references `Android/media/<pkg>`, `Download/<App>`, `Pictures/<App>`, `Movies/<App>`, and vendor directories against installed packages and a strict system allowlist.
-- **3-Stage Exact Duplicate & Media Declutter (`MediaDeclutterScanner`)**: Exact byte size → 16 KB head+tail partial SHA-256 → full SHA-256 deduplication preserving the oldest original unchecked by default, plus `100 MB+` videos, aged screenshots, and WhatsApp / Telegram media clutter.
-- **Space Lens & Apps Manager (`SpaceLensScanner`, `AppManagerScanner`)**: Proportional hierarchical folder tree of `/storage/emulated/0` with breadcrumb drill-down, plus user app sizing with 1-tap system App Info / Clear Cache and Uninstall intents.
-- **Trash-First Quarantine & Exclusions (`TrashQuarantineManager`, `ExclusionStore`)**: Local `.ClearMyTrash` payload vault with JSON manifest for 1-tap restore, collision-safe recovery, permanent empty, and persistent path/package exclusions.
-- **Synthetic Demo Mode (`DemoRepository`)**: Instant UI toggle and `--ez demo true` launch extra with realistic Pixel / Galaxy sample storage.
-- **Aurora-Glass Jetpack Compose UI**: Material 3 dark obsidian `#090A14` canvas, section-tinted ambient aurora glow, translucent glass cards, glowing Scan orb with progress ring, and 5-tab navigation.
+- Initial open-source release with zero `android.permission.INTERNET`, Smart Care, CorpseFinder, 3-stage SHA-256 duplicate finder, Space Lens, App Storage Manager, `.ClearMyTrash` quarantine, Exclusions, and Demo Mode.

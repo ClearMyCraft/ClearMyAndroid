@@ -3,4 +3,7 @@
     <cache-path
         name="shared_clean_images"
         path="shared_clean/" />
+    <cache-path
+        name="exported_logs"
+        path="exported_logs/" />
 </paths>

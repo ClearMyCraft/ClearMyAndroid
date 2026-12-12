@@ -55,7 +55,7 @@ fun auroraPaletteFor(
             secondary = Color(0xFFFB7185),
             glow = Color(0xFFD97706)
         )
-        VaultSubTab.TRASH -> AuroraPalette(
+        VaultSubTab.TRASH, VaultSubTab.HISTORY -> AuroraPalette(
             primary = Color(0xFF34D399),
             secondary = Color(0xFF2DD4BF),
             glow = Color(0xFF059669)

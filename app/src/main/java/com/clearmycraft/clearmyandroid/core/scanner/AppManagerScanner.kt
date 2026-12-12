@@ -39,7 +39,8 @@ class AppManagerScanner(
                 apkSizeBytes = apkSize,
                 sharedMediaBytes = sharedMediaBytes,
                 lastUpdatedEpochMs = pkg.lastUpdatedEpochMs,
-                isSystemApp = false
+                isSystemApp = false,
+                daysSinceUsed = pkg.daysSinceLastUsed
             )
         }
 

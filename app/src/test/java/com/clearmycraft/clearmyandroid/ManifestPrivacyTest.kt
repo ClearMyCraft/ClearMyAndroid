@@ -93,6 +93,11 @@ class ManifestPrivacyTest {
 
         assertTrue(rawXml.contains(".service.PushShieldService"))
         assertTrue(rawXml.contains("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"))
+        assertTrue(rawXml.contains(".service.ScanSchedulerJobService"))
+        assertTrue(rawXml.contains("android.permission.BIND_JOB_SERVICE"))
+        assertTrue(rawXml.contains(".service.CacheAutomationAccessibilityService"))
+        assertTrue(rawXml.contains("android.permission.BIND_ACCESSIBILITY_SERVICE"))
+        assertTrue(rawXml.contains(".widget.ClearMyAppWidgetProvider"))
         assertTrue(rawXml.contains(".ShareCleanActivity"))
         assertTrue(rawXml.contains("androidx.core.content.FileProvider"))
     }

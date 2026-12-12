@@ -13,6 +13,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.clearmycraft.clearmyandroid.core.automation.ScanScheduleCadence
 import com.clearmycraft.clearmyandroid.core.platform.AndroidPlatformAdapters
 import com.clearmycraft.clearmyandroid.ui.ClearMyViewModel
 import com.clearmycraft.clearmyandroid.ui.screens.ClearMyAppScreen
@@ -41,6 +42,12 @@ class MainActivity : ComponentActivity() {
                 viewModel.runScan()
             }
 
+            val notificationPermLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) {
+                viewModel.refreshPermissionsAndStores()
+            }
+
             val allFilesSettingsLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
             ) {
@@ -50,11 +57,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val photoPickerLauncher = rememberLauncherForActivityResult(
+            val exifPhotoPickerLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.GetContent()
             ) { uri ->
                 if (uri != null) {
                     viewModel.inspectSelectedPhoto(uri)
+                }
+            }
+
+            val squeezePhotoPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent()
+            ) { uri ->
+                if (uri != null) {
+                    viewModel.squeezeSelectedPhoto(uri)
                 }
             }
 
@@ -70,7 +85,9 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     onSelectSection = viewModel::selectSection,
                     onSelectShieldSubTab = viewModel::selectShieldSubTab,
+                    onSelectSpaceLensSubTab = viewModel::selectSpaceLensSubTab,
                     onSelectVaultSubTab = viewModel::selectVaultSubTab,
+                    onSelectAppsFilter = viewModel::selectAppsFilter,
                     onOpenTrashDirectly = viewModel::openTrashDirectly,
                     onRunScan = viewModel::runScan,
                     onRequestStorageAccess = {
@@ -99,6 +116,26 @@ class MainActivity : ComponentActivity() {
                             startActivity(AndroidPlatformAdapters.usageAccessSettingsIntent())
                         }
                     },
+                    onEnableAccessibilityService = {
+                        runCatching {
+                            startActivity(AndroidPlatformAdapters.accessibilitySettingsIntent())
+                        }
+                    },
+                    onToggleExperimentalCacheOptIn = viewModel::setExperimentalCacheOptIn,
+                    onStartExperimentalCacheSweep = {
+                        viewModel.startExperimentalCacheSweep { firstIntent ->
+                            runCatching { startActivity(firstIntent) }
+                        }
+                    },
+                    onStopExperimentalCacheSweep = viewModel::stopExperimentalCacheSweep,
+                    onUpdatePreviewSchedule = { cadence, threshold ->
+                        if (cadence != ScanScheduleCadence.OFF && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            runCatching {
+                                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                        viewModel.updatePreviewSchedule(cadence, threshold)
+                    },
                     onToggleDemoMode = viewModel::setDemoMode,
                     onToggleAutoSilenceScareware = viewModel::setAutoSilenceScareware,
                     onTogglePushSiteMute = viewModel::togglePushSiteMute,
@@ -115,7 +152,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onPickPhotoForExifScrub = {
-                        runCatching { photoPickerLauncher.launch("image/*") }
+                        runCatching { exifPhotoPickerLauncher.launch("image/*") }
                     },
                     onSimulateDemoPhotoScrub = viewModel::simulateDemoPhotoScrub,
                     onScrubAndShareCurrentPhoto = {
@@ -123,9 +160,19 @@ class MainActivity : ComponentActivity() {
                             runCatching { startActivity(chooser) }
                         }
                     },
+                    onPickPhotoToSqueeze = {
+                        runCatching { squeezePhotoPickerLauncher.launch("image/*") }
+                    },
+                    onSimulateDemoPhotoSqueeze = viewModel::simulateDemoPhotoSqueeze,
                     onSanitizeClipboard = viewModel::sanitizeSystemClipboard,
                     onSanitizeCustomUrl = viewModel::sanitizeCustomText,
                     onWipeClipboard = viewModel::wipeSystemClipboard,
+                    onExportHistoryPlainTextLog = {
+                        viewModel.exportCleanupHistoryLog { chooser ->
+                            runCatching { startActivity(chooser) }
+                        }
+                    },
+                    onRestoreHistorySession = viewModel::restoreHistorySession,
                     onToggleCategoryFilter = viewModel::toggleCategoryFilter,
                     onSearchQueryChange = viewModel::setSearchQuery,
                     onToggleItemChecked = viewModel::toggleItemChecked,

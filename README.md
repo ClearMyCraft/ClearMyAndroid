@@ -4,7 +4,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banners/clearmyandroid-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/brand/banners/clearmyandroid-hero-light.png">
-    <img alt="ClearMyAndroid — Free, open-source native Android phone cleaner, CorpseFinder & Space Lens in Kotlin 2 & Jetpack Compose" src="docs/brand/banners/clearmyandroid-hero-dark.png" width="100%">
+    <img alt="ClearMyAndroid — Free, open-source native Android phone cleaner, Scam Push Shield & Space Lens in Kotlin 2 & Jetpack Compose" src="docs/brand/banners/clearmyandroid-hero-dark.png" width="100%">
   </picture>
 </a>
 
@@ -25,72 +25,57 @@
 
 </div>
 
-**ClearMyAndroid** is a free, open-source native Android phone cleaner, uninstalled-app CorpseFinder, 3-stage SHA-256 duplicate remover, and Space Lens storage map written in **Kotlin 2** and **Jetpack Compose** (~1.6 MB signed release APK for Android 8.0–15+).
+**ClearMyAndroid** is a free, open-source native Android phone cleaner, scam web-push & pop-up adware shield, perceptual photo declutterer, and Space Lens storage analyzer written in **Kotlin 2** and **Jetpack Compose** (~1.7 MB signed release APK for Android 8.0–15+).
 
-It declares **zero `android.permission.INTERNET` permission** — enforced by `ManifestPrivacyTest` on every CI run — so it is provably incapable of phoning home, serving ads, or uploading file metadata. Cleaned items move into a local **Trash Quarantine** (`.ClearMyTrash`) first for instant 1-tap restore.
+It declares **zero `android.permission.INTERNET` permission** — enforced automatically by `ManifestPrivacyTest` on every CI build — so it cannot phone home, serve ads, or upload file metadata. Cleaned items move into a local **Trash Quarantine** (`.ClearMyTrash`) first with clear *"Why this is safe"* explanations and 1-tap restore.
 
 <table>
   <tr>
     <td width="50%">
       <img src="docs/screenshots/smart-care.png" alt="ClearMyAndroid Smart Care & CorpseFinder" width="100%">
-      <sub><b>Smart Care &amp; CorpseFinder</b> — Orphaned APKs, uninstalled app corpses, thumbnail caches &amp; empty folder trees.</sub>
+      <sub><b>Care &amp; CorpseFinder</b> — Orphaned APKs, uninstalled app corpses, expired <code>.trashed</code> orphans &amp; safety reasons.</sub>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/declutter.png" alt="ClearMyAndroid 3-Stage SHA-256 Deduplicator" width="100%">
-      <sub><b>Declutter</b> — 3-stage byte + partial + full SHA-256 duplicates (oldest original kept), 100 MB+ videos &amp; chat media.</sub>
+      <img src="docs/screenshots/shield.png" alt="ClearMyAndroid Scam Push & Pop-Up Shield" width="100%">
+      <sub><b>Scam Push &amp; Pop-Up Shield</b> — Browser scareware push silencer, WebAPK scanner, pop-up timeline &amp; EXIF/URL privacy lab.</sub>
     </td>
   </tr>
 </table>
 
 ## What's Inside
 
-- **Provable Zero-Telemetry Privacy** — Zero `INTERNET` or `ACCESS_NETWORK_STATE` in `AndroidManifest.xml`, zero Google Play Services, and `dependenciesInfo` disabled for F-Droid & reproducible sideloading.
-- **Scam Push & Pop-Up Adware Shield** — Opt-in local `NotificationListenerService` that extracts per-website origins from mobile browser Web Push channels (`web:<origin>`) and tags (`p#<origin>#`) across Chrome, Samsung Internet, Edge, Brave, Opera, Vivaldi, DuckDuckGo, and Firefox — auto-silencing scareware alerts, firing native `"Unsubscribe"` intents, and jumping in 1 tap to that exact website's notification kill-switch (`ACTION_CHANNEL_NOTIFICATION_SETTINGS`). Also uncovers browser-minted **`WebAPK`** scam installs and runs an offline **Pop-Up Adware Detective** (`UsageStatsManager` wakeup timeline + `SYSTEM_ALERT_WINDOW` overlay, `USE_FULL_SCREEN_INTENT`, blank-label & launcher-less hidden APK audit).
-- **Smart Care & CorpseFinder** — Classifies `.apk` / `.apks` / `.xapk` installers as *Already Installed*, *Outdated Version*, or *Standalone APK*, sweeps `.thumbnails`, `.tmp` / `.log` / `.bak` remnants & crash dumps, prunes empty folder subtrees, and cross-references `Android/media/<pkg>` & public folders against `PackageManager` to uncover uninstalled app corpses.
-- **Perceptual Photo & Messaging Media Declutter** — Combines 3-stage exact `SHA-256` deduplication with on-device 64-bit perceptual **`dHash`** burst/similar photo clustering, 2D Laplacian blur detection, screenshot & screen-recording sweeps, and a **WhatsApp / Telegram / Signal Deep Media Cleaner** separating duplicate `Sent` copies and hidden `.Statuses` caches from personal received media.
-- **Share-Clean EXIF Scrubber & Clipboard Link Sanitizer** — Strip GPS coordinates, camera serials, and EXIF/PNG/WebP metadata locally inside the app or directly from the Android **Share Sheet** (`ACTION_SEND`), plus sanitize `utm_*` / `fbclid` / `gclid` / `igshid` tracking tags from copied URLs.
-- **Space Lens, Apps Manager & Trash Quarantine** — Drill-down hierarchical folder map of `/storage/emulated/0`, installed apps footprint manager, and `.ClearMyTrash` quarantine vault for instant 1-tap restore.
+- **Provable Zero-Telemetry Privacy** — Zero `INTERNET` or `ACCESS_NETWORK_STATE` in `AndroidManifest.xml`, zero proprietary SDKs, and `dependenciesInfo` disabled for F-Droid & reproducible sideloading.
+- **Scam Push & Pop-Up Shield** — Parses browser web-push notifications (`Chrome`, `Samsung Internet`, `Edge`, `Brave`, `Firefox`, `Opera`, `Vivaldi`, `DuckDuckGo`, `Kiwi`) to extract exact website origins, auto-silence fake-virus scareware, invoke 1-tap browser **Unsubscribe** or **Channel Kill-Switch**, remove sneaky `WebAPK` / fake PWA wrappers, and unmask mystery pop-up adware via a 30-minute foreground timeline + blank-label / hidden-icon / `SYSTEM_ALERT_WINDOW` audit.
+- **Smart Care & CorpseFinder** — Classifies `.apk` / `.apks` / `.xapk` installers, cross-references `Android/media/<pkg>` and vendor directories against installed packages, sweeps `.thumbnails` and logs, and prunes bottom-up empty directory trees.
+- **Perceptual Photo, Messaging & Media Squeezer Declutter** — 3-stage exact SHA-256 duplicates, 64-bit `dHash` burst clustering (preserving the sharpest shot), 2D Laplacian blur detector, deep WhatsApp / Telegram cleaner isolating `Sent` duplicates and hidden `.Statuses` without touching received personal photos, and reversible 80% **Media Squeezer** backed up to `.ClearMyTrash`.
+- **Privacy EXIF Scrubber & Clipboard Sanitizer** — Losslessly strips GPS coordinates, camera serials, EXIF, XMP, and IPTC chunks from JPEG/PNG/WebP in-app or via Android's Share Sheet (*"Share Clean (Strip EXIF)"*), plus 1-tap URL tracker stripping (`utm_*`, `fbclid`, `gclid`, `igshid`, `si`).
+- **Space Lens, `"Other"` Explainer & Growth Trends** — Proportional `/storage/emulated/0` tree with breadcrumbs, plain-language `"Other / System"` breakdown, Android `.trashed-*` MediaStore expiry bug detector, and *"What Grew Since Last Scan"* deltas.
+- **Unused Apps (60+ Days), Opt-In Cache Helper, Schedule & Widget** — Surfaces apps unused 60+ days for Android 15 archiving or uninstall, opt-in experimental `Clear cache` helper protected by `CacheLabelSafetyGuard` (plus `moe.shizuku.privileged.api` detection), Daily/Weekly read-only `JobScheduler` preview alerts, Home-Screen AppWidget, and Cleanup History with `.txt` log export.
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/space-lens.png" alt="ClearMyAndroid Space Lens storage map" width="100%">
-      <sub><b>Space Lens</b> — Hierarchical `/storage/emulated/0` folder tree with proportional usage bars and breadcrumbs.</sub>
+      <img src="docs/screenshots/declutter.png" alt="ClearMyAndroid Declutter & Media Squeezer" width="100%">
+      <sub><b>Declutter</b> — SHA-256 duplicates, 64-bit <code>dHash</code> bursts, WhatsApp <code>Sent</code>/<code>.Statuses</code> &amp; reversible Media Squeezer.</sub>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/apps-trash.png" alt="ClearMyAndroid Trash Quarantine & App Storage Manager" width="100%">
-      <sub><b>Trash &amp; Apps</b> — 1-tap restore from `.ClearMyTrash` quarantine plus native app cache &amp; uninstall shortcuts.</sub>
+      <img src="docs/screenshots/space-lens.png" alt="ClearMyAndroid Space Lens & Other Storage Explainer" width="100%">
+      <sub><b>Space Lens</b> — Folder tree, plain-language <i>"Other &amp; System"</i> explainer, bug detector &amp; growth trends.</sub>
     </td>
   </tr>
 </table>
 
-## Install
+## Install & Build from Source
 
-1. Download `ClearMyAndroid-<version>.apk` (or rolling [**Nightly**](https://github.com/ClearMyCraft/ClearMyAndroid/releases/tag/nightly)) from [**GitHub Releases**](https://github.com/ClearMyCraft/ClearMyAndroid/releases) and verify its digest against `SHA256SUMS.txt`.
-2. Open the `.apk` on any Android 8.0–15+ phone (allow *Install unknown apps* if prompted).
-3. Tap **Grant Access** (`All Files Access` on Android 11+) so Smart Care and CorpseFinder can inspect shared storage, or tap **DEMO** anytime to preview synthetic Pixel / Galaxy storage safely.
-
-## Build from Source
-
-Requires **JDK 17** and **Android SDK 36**:
+Download `ClearMyAndroid-<version>.apk` from [**GitHub Releases**](https://github.com/ClearMyCraft/ClearMyAndroid/releases) (verify against `SHA256SUMS.txt`), or build locally with **JDK 17** and **Android SDK 36**:
 
 ```bash
 git clone https://github.com/ClearMyCraft/ClearMyAndroid.git
 cd ClearMyAndroid
 ./gradlew testDebugUnitTest assembleDebug assembleRelease
 adb install -r app/build/outputs/apk/release/app-release.apk
-```
-
-Launch straight into synthetic Demo Mode via `adb` (zero disk writes):
-
-```bash
+# Optional: launch straight into synthetic Demo Mode (zero disk writes)
 adb shell am start -n com.clearmycraft.clearmyandroid/.MainActivity --ez demo true
 ```
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for scanner boundaries, hashing stages, and Trash Quarantine safety invariants.
-
-## Contributing & License
-
-Contributions, CorpseFinder package signatures, translations, and bug reports are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-Part of [**Clear My Craft**](https://clearmycraft.com) · Licensed under [**GPL-3.0-or-later**](LICENSE).
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) · Part of [**Clear My Craft**](https://clearmycraft.com) · Licensed under [**GPL-3.0-or-later**](LICENSE).

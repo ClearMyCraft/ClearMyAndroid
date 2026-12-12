@@ -1,5 +1,9 @@
 package com.clearmycraft.clearmyandroid.core.model
 
+import com.clearmycraft.clearmyandroid.core.scanner.StorageBugFinding
+import com.clearmycraft.clearmyandroid.core.scanner.StorageTrendReport
+import com.clearmycraft.clearmyandroid.core.scanner.SystemBucketExplanation
+
 enum class AppSection(val title: String) {
     SMART_CARE("Care"),
     SHIELD("Shield"),
@@ -14,9 +18,22 @@ enum class ShieldSubTab(val title: String) {
     PRIVACY_LAB("Privacy Lab")
 }
 
+enum class SpaceLensSubTab(val title: String) {
+    FOLDER_TREE("Folder Tree"),
+    OTHER_EXPLAINER("\"Other\" & Bugs"),
+    TRENDS("What Grew")
+}
+
 enum class VaultSubTab(val title: String) {
     APPS("Apps"),
-    TRASH("Trash")
+    TRASH("Trash"),
+    HISTORY("History")
+}
+
+enum class AppsFilterMode(val title: String) {
+    ALL("All Apps"),
+    UNUSED_60_DAYS("Unused 60+ Days"),
+    EXPERIMENTAL_CACHE("Auto-Clear Cache")
 }
 
 enum class CleanupCategory(
@@ -31,7 +48,7 @@ enum class CleanupCategory(
     ),
     EXPENDABLE_JUNK(
         title = "Expendable Junk & Logs",
-        subtitle = "Thumbnail caches, temporary files, .log / .bak remnants, and crash dumps",
+        subtitle = "Thumbnail caches, expired .trashed orphans, .log / .bak remnants & crash dumps",
         section = AppSection.SMART_CARE
     ),
     APP_CORPSES(
@@ -168,7 +185,8 @@ data class InstalledPackageMeta(
     val versionName: String,
     val apkPaths: List<String> = emptyList(),
     val lastUpdatedEpochMs: Long = 0L,
-    val isSystemApp: Boolean = false
+    val isSystemApp: Boolean = false,
+    val daysSinceLastUsed: Int? = null
 )
 
 data class CleanupItem(
@@ -184,8 +202,57 @@ data class CleanupItem(
     val badge: String? = null,
     val duplicateGroupId: String? = null,
     val associatedPackage: String? = null,
-    val sha256Hex: String? = null
-)
+    val sha256Hex: String? = null,
+    val safetyReason: String = defaultSafetyReason(category, badge, checkedByDefault)
+) {
+    companion object {
+        fun defaultSafetyReason(
+            category: CleanupCategory,
+            badge: String?,
+            checkedByDefault: Boolean
+        ): String {
+            val b = badge.orEmpty().lowercase()
+            return when (category) {
+                CleanupCategory.ORPHANED_APKS -> if (checkedByDefault) {
+                    "App is already installed; trashing the downloaded installer file will not affect the installed app."
+                } else {
+                    "Standalone uninstalled package — kept unchecked so you can verify before trashing."
+                }
+                CleanupCategory.EXPENDABLE_JUNK -> when {
+                    b.contains("trashed") -> "Expired MediaStore .trashed orphan (>30 days) that failed automatic OS cleanup."
+                    b.contains("thumbnail") -> "Gallery thumbnail cache — Android regenerates active thumbnails automatically."
+                    else -> "Temporary log or crash dump not required for normal app data or logins."
+                }
+                CleanupCategory.APP_CORPSES ->
+                    "Owning package is no longer installed on this phone; moves to .ClearMyTrash first for 1-tap restore."
+                CleanupCategory.EMPTY_FOLDERS ->
+                    "Contains zero files across all nested subdirectories and lies outside protected system roots."
+                CleanupCategory.EXACT_DUPLICATES -> if (!checkedByDefault) {
+                    "Oldest original file — kept unchecked automatically so at least one copy always remains."
+                } else {
+                    "Bit-for-bit full SHA-256 duplicate of your preserved original file."
+                }
+                CleanupCategory.SIMILAR_BURSTS -> if (!checkedByDefault) {
+                    "Sharpest photo in this camera burst — kept unchecked automatically."
+                } else {
+                    "Softer burst frame; the sharpest shot in this cluster remains untouched."
+                }
+                CleanupCategory.BLURRY_PHOTOS ->
+                    "Low 2D Laplacian focus score — kept unchecked so you can review before quarantining."
+                CleanupCategory.MESSAGING_MEDIA -> when {
+                    b.contains("sent") -> "Redundant Sent/ copy; your original capture in DCIM/Camera stays untouched."
+                    b.contains("statuses") -> "Ephemeral 24-hour .Statuses story cache; never touches personal received photos."
+                    b.contains("sticker") -> "Cached sticker/GIF pack assets; chats stay intact."
+                    else -> "Opt-in chat media — kept unchecked so you can review voice notes or videos first."
+                }
+                CleanupCategory.SCREENSHOTS ->
+                    "Opt-in aged capture or screen recording — kept unchecked for manual review."
+                CleanupCategory.LARGE_VIDEOS ->
+                    "Opt-in 100 MB+ video — kept unchecked and moves to .ClearMyTrash if selected."
+            }
+        }
+    }
+}
 
 data class SpaceNode(
     val name: String,
@@ -203,10 +270,14 @@ data class InstalledAppEntry(
     val apkSizeBytes: Long,
     val sharedMediaBytes: Long,
     val lastUpdatedEpochMs: Long,
-    val isSystemApp: Boolean = false
+    val isSystemApp: Boolean = false,
+    val daysSinceUsed: Int? = null
 ) {
     val totalVisibleBytes: Long
         get() = apkSizeBytes + sharedMediaBytes
+
+    val isUnusedOver60Days: Boolean
+        get() = (daysSinceUsed ?: 0) >= 60
 }
 
 data class QuarantineEntry(
@@ -243,6 +314,9 @@ data class ScanSnapshot(
     val webApks: List<WebApkEntry> = emptyList(),
     val adwareSuspects: List<AdwareSuspectEntry> = emptyList(),
     val recentPopupTimeline: List<ForegroundPopupEvent> = emptyList(),
+    val systemBuckets: List<SystemBucketExplanation> = emptyList(),
+    val storageBugs: List<StorageBugFinding> = emptyList(),
+    val storageTrend: StorageTrendReport? = null,
     val storageOverview: StorageOverview,
     val scannedAtEpochMs: Long,
     val isDemoMode: Boolean
