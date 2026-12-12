@@ -37,7 +37,7 @@ jobs:
       TAG: ${{ inputs.tag || github.ref_name }}
       NIGHTLY: ${{ inputs.nightly && 'true' || 'false' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
@@ -56,17 +56,17 @@ jobs:
           fi
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null || true
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Run unit tests & assemble signed release APK
         env:
@@ -124,7 +124,7 @@ jobs:
           NOTES
 
       - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           name: ${{ env.NIGHTLY == 'true' && 'ClearMyAndroid Nightly' || format('ClearMyAndroid {0}', steps.version.outputs.version) }}
