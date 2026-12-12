@@ -31,9 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.automation.LowStorageThreshold
 import com.clearmycraft.clearmyandroid.core.automation.PreviewScheduleSnapshot
 import com.clearmycraft.clearmyandroid.core.automation.ScanScheduleCadence
@@ -64,6 +66,11 @@ fun SpaceLensSegmentedBar(
     ) {
         SpaceLensSubTab.entries.forEach { tab ->
             val selected = tab == active
+            val tabLabel = when (tab) {
+                SpaceLensSubTab.FOLDER_TREE -> stringResource(R.string.lens_tab_folders)
+                SpaceLensSubTab.OTHER_EXPLAINER -> stringResource(R.string.lens_tab_other)
+                SpaceLensSubTab.TRENDS -> stringResource(R.string.lens_tab_trends)
+            }
             Surface(
                 modifier = Modifier
                     .weight(1f)
@@ -77,7 +84,7 @@ fun SpaceLensSegmentedBar(
                 )
             ) {
                 Text(
-                    text = tab.title,
+                    text = tabLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (selected) Color.White else TextSecondary,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -132,7 +139,11 @@ fun SystemBucketExplainerCard(
                 color = TextSecondary
             )
             StatusPill(
-                text = if (bucket.isActionable) "Actionable" else "Protected OS",
+                text = if (bucket.isActionable) {
+                    stringResource(R.string.lens_bucket_actionable)
+                } else {
+                    stringResource(R.string.lens_bucket_protected)
+                },
                 accent = if (bucket.isActionable) Color(0xFF34D399) else TextMuted
             )
             Text(
@@ -216,7 +227,7 @@ fun StorageTrendCard(
             ) {
                 Icon(Icons.Outlined.TrendingUp, contentDescription = null, tint = palette.primary)
                 Text(
-                    text = "WHAT GREW SINCE LAST SCAN",
+                    text = stringResource(R.string.lens_trends_header),
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.secondary
                 )
@@ -224,12 +235,12 @@ fun StorageTrendCard(
 
             if (trend == null) {
                 Text(
-                    text = "Baseline snapshot saved!",
+                    text = stringResource(R.string.lens_trends_baseline_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Run another scan later to compare exact folder growth deltas locally.",
+                    text = stringResource(R.string.lens_trends_baseline_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -237,7 +248,7 @@ fun StorageTrendCard(
                 val sign = if (trend.totalUsedDeltaBytes >= 0L) "+" else "-"
                 val deltaAbs = kotlin.math.abs(trend.totalUsedDeltaBytes)
                 Text(
-                    text = "$sign${ByteFormatter.format(deltaAbs)} since previous scan",
+                    text = stringResource(R.string.lens_trends_delta_format, "$sign${ByteFormatter.format(deltaAbs)}"),
                     style = MaterialTheme.typography.headlineMedium,
                     color = TextPrimary
                 )
@@ -297,14 +308,14 @@ fun MediaSqueezerCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "ON-DEVICE MEDIA SQUEEZER (REVERSIBLE)",
+                    text = stringResource(R.string.declutter_squeezer_header),
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.secondary
                 )
-                StatusPill(text = "80% Quality · Trash Backup", accent = Color(0xFF34D399))
+                StatusPill(text = stringResource(R.string.declutter_squeezer_pill), accent = Color(0xFF34D399))
             }
             Text(
-                text = "Re-encodes oversized camera photos at 80% WebP/JPEG (max 2560 px) and backs up the untouched original in .ClearMyTrash first so compression is 100% reversible.",
+                text = stringResource(R.string.declutter_squeezer_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -316,7 +327,7 @@ fun MediaSqueezerCard(
                 ) {
                     Icon(Icons.Outlined.Compress, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Squeeze Photo", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_squeeze_photo), style = MaterialTheme.typography.labelMedium)
                 }
                 if (state.isDemoMode) {
                     OutlinedButton(
@@ -324,7 +335,7 @@ fun MediaSqueezerCard(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                     ) {
-                        Text("Demo 48 MP Squeeze", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                        Text(stringResource(R.string.action_demo_squeeze), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                     }
                 }
             }
@@ -358,10 +369,14 @@ fun AppsFilterAndExperimentalCacheBar(
         ) {
             AppsFilterMode.entries.forEach { mode ->
                 val selected = state.activeAppsFilter == mode
-                val label = if (mode == AppsFilterMode.UNUSED_60_DAYS && unusedCount > 0) {
-                    "Unused 60d+ ($unusedCount)"
-                } else {
-                    mode.title
+                val label = when (mode) {
+                    AppsFilterMode.ALL -> stringResource(R.string.apps_filter_all)
+                    AppsFilterMode.UNUSED_60_DAYS -> if (unusedCount > 0) {
+                        stringResource(R.string.apps_filter_unused_count, unusedCount)
+                    } else {
+                        stringResource(R.string.apps_filter_unused)
+                    }
+                    AppsFilterMode.EXPERIMENTAL_CACHE -> stringResource(R.string.apps_filter_exp_cache)
                 }
                 Surface(
                     modifier = Modifier
@@ -398,7 +413,7 @@ fun AppsFilterAndExperimentalCacheBar(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Grant Usage Access to detect apps unused for 60+ days",
+                        text = stringResource(R.string.vault_unused_grant_prompt),
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary
                     )
@@ -407,7 +422,7 @@ fun AppsFilterAndExperimentalCacheBar(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
-                        Text("Grant Usage Access", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.action_grant_usage_access), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -426,15 +441,15 @@ fun AppsFilterAndExperimentalCacheBar(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        StatusPill(text = "Experimental · Opt-In", accent = palette.secondary)
+                        StatusPill(text = stringResource(R.string.vault_exp_cache_pill), accent = palette.secondary)
                         StatusPill(
-                            text = if (state.isShizukuInstalled) "Shizuku Detected" else "Standard Mode (No Shizuku)",
+                            text = if (state.isShizukuInstalled) "Shizuku" else "A11y Guard",
                             accent = if (state.isShizukuInstalled) Color(0xFF34D399) else TextMuted
                         )
                     }
 
                     Text(
-                        text = "Honest OEM Disclosure: Android restricts third-party apps from clearing other apps' private /data/data caches silently. When opted in, this helper opens App Info and taps ONLY \"Clear cache\" (hard-blocked by CacheLabelSafetyGuard from ever tapping Clear Data or Clear Storage, and 0% CPU when idle). Some heavily customized OEM skins may rename buttons.",
+                        text = stringResource(R.string.vault_exp_cache_disclosure),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -445,7 +460,7 @@ fun AppsFilterAndExperimentalCacheBar(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Enable Experimental Cache Helper",
+                            text = stringResource(R.string.vault_exp_cache_enable_label),
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary
                         )
@@ -461,7 +476,7 @@ fun AppsFilterAndExperimentalCacheBar(
                                 onClick = onStopCacheSweep,
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
                             ) {
-                                Text("Stop Active Sweep")
+                                Text(stringResource(R.string.action_stop_active_sweep))
                             }
                         } else if (!state.isCacheAccessibilityEnabled && !state.isDemoMode) {
                             Button(
@@ -469,7 +484,7 @@ fun AppsFilterAndExperimentalCacheBar(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                             ) {
-                                Text("1. Enable Accessibility Service")
+                                Text(stringResource(R.string.action_enable_accessibility_step))
                             }
                         } else {
                             Button(
@@ -477,7 +492,7 @@ fun AppsFilterAndExperimentalCacheBar(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                             ) {
-                                Text("Auto-Clear Top 5 App Caches")
+                                Text(stringResource(R.string.action_auto_clear_top5))
                             }
                         }
                     }
@@ -506,12 +521,12 @@ fun CleanupHistorySection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "CLEANUP AUDIT HISTORY",
+                        text = stringResource(R.string.vault_history_header),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.secondary
                     )
                     Text(
-                        text = "${sessions.size} recorded sessions",
+                        text = stringResource(R.string.vault_history_sessions_format, sessions.size),
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
@@ -524,7 +539,7 @@ fun CleanupHistorySection(
                 ) {
                     Icon(Icons.Outlined.Description, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Export Log (.txt)", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    Text(stringResource(R.string.action_export_log), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                 }
             }
         }
@@ -555,7 +570,11 @@ fun CleanupHistorySection(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "$restorableCount of ${session.items.size} items still in .ClearMyTrash",
+                                text = stringResource(
+                                    R.string.vault_history_still_in_trash_format,
+                                    restorableCount,
+                                    session.items.size
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -587,7 +606,10 @@ fun CleanupHistorySection(
                         ) {
                             Icon(Icons.Outlined.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("1-Tap Restore ($restorableCount)", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                stringResource(R.string.action_one_tap_restore_count, restorableCount),
+                                style = MaterialTheme.typography.labelMedium
+                            )
                         }
                     }
                 }
@@ -604,13 +626,18 @@ fun ScheduleSettingsControls(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Scheduled Read-Only Preview Scans (Never Deletes Unattended)",
+            text = stringResource(R.string.settings_schedule_title),
             style = MaterialTheme.typography.titleSmall,
             color = TextPrimary
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ScanScheduleCadence.entries.forEach { cadence ->
                 val selected = schedule.cadence == cadence
+                val cadenceLabel = when (cadence) {
+                    ScanScheduleCadence.OFF -> stringResource(R.string.settings_schedule_off)
+                    ScanScheduleCadence.DAILY -> stringResource(R.string.settings_schedule_daily)
+                    ScanScheduleCadence.WEEKLY -> stringResource(R.string.settings_schedule_weekly)
+                }
                 Surface(
                     modifier = Modifier
                         .weight(1f)
@@ -621,7 +648,7 @@ fun ScheduleSettingsControls(
                     border = BorderStroke(1.dp, if (selected) palette.primary else Color.White.copy(alpha = 0.14f))
                 ) {
                     Text(
-                        text = cadence.label,
+                        text = cadenceLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) Color.White else TextSecondary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -630,7 +657,7 @@ fun ScheduleSettingsControls(
             }
         }
         Text(
-            text = "Low-Storage Alert Threshold",
+            text = stringResource(R.string.settings_low_storage_threshold),
             style = MaterialTheme.typography.labelMedium,
             color = TextSecondary
         )

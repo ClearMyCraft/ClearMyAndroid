@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,10 +98,14 @@ import com.clearmycraft.clearmyandroid.core.model.VaultSubTab
 import com.clearmycraft.clearmyandroid.core.safety.CleanupSessionRecord
 import com.clearmycraft.clearmyandroid.core.scanner.SpaceLensScanner
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppLanguage
 import com.clearmycraft.clearmyandroid.ui.ClearMyUiState
 import com.clearmycraft.clearmyandroid.ui.components.AuroraBackdrop
 import com.clearmycraft.clearmyandroid.ui.components.GlassCard
 import com.clearmycraft.clearmyandroid.ui.components.GradientByteHero
+import com.clearmycraft.clearmyandroid.ui.components.HeaderLanguageChip
+import com.clearmycraft.clearmyandroid.ui.components.LanguageInlineSelector
+import com.clearmycraft.clearmyandroid.ui.components.LanguageSwitcherDialog
 import com.clearmycraft.clearmyandroid.ui.components.ProportionalUsageBar
 import com.clearmycraft.clearmyandroid.ui.components.ScanOrbButton
 import com.clearmycraft.clearmyandroid.ui.components.StatusPill
@@ -157,6 +162,8 @@ fun ClearMyAppScreen(
     onEmptyTrash: () -> Unit,
     onDismissBanner: () -> Unit,
     onOpenSettingsSheet: (Boolean) -> Unit,
+    onOpenLanguageDialog: (Boolean) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onAddManualExclusion: (String) -> Unit,
     onRemovePathExclusion: (String) -> Unit,
     onRemovePackageExclusion: (String) -> Unit
@@ -171,9 +178,11 @@ fun ClearMyAppScreen(
                 TopHeaderBar(
                     isDemoMode = state.isDemoMode,
                     trashCount = state.quarantineEntries.size,
+                    currentLanguage = state.selectedLanguage,
                     palette = palette,
                     onOpenTrash = onOpenTrashDirectly,
                     onToggleDemo = { onToggleDemoMode(!state.isDemoMode) },
+                    onOpenLanguage = { onOpenLanguageDialog(true) },
                     onOpenSettings = { onOpenSettingsSheet(true) }
                 )
             },
@@ -215,7 +224,11 @@ fun ClearMyAppScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Move ${selectedInSection.size} to Trash · ${ByteFormatter.format(selectedBytes)}",
+                                    text = stringResource(
+                                        R.string.action_move_to_trash_format,
+                                        selectedInSection.size,
+                                        ByteFormatter.format(selectedBytes)
+                                    ),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -275,7 +288,7 @@ fun ClearMyAppScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Dismiss",
+                                        contentDescription = stringResource(R.string.action_dismiss),
                                         tint = TextSecondary,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -291,12 +304,12 @@ fun ClearMyAppScreen(
                         val checkedBytes = items.filter { it.id in state.checkedItemIds }.sumOf { it.sizeBytes }
                         item(key = "smart-hero") {
                             SectionScannerHeroCard(
-                                title = "Smart Care & CorpseFinder",
+                                title = stringResource(R.string.care_hero_title),
                                 heroBytes = if (state.snapshot != null) checkedBytes else 0L,
                                 caption = if (state.snapshot != null) {
-                                    "ready to move safely to Trash Quarantine"
+                                    stringResource(R.string.care_hero_caption_ready)
                                 } else {
-                                    "Tap Scan to sweep orphaned APKs, corpses & logs offline"
+                                    stringResource(R.string.care_hero_caption_idle)
                                 },
                                 isScanning = state.isScanning,
                                 progress = state.scanProgress?.fraction ?: 0f,
@@ -323,7 +336,7 @@ fun ClearMyAppScreen(
                             item(key = "smart-search") {
                                 GlassSearchField(
                                     query = state.searchQuery,
-                                    placeholder = "Filter APKs, uninstalled corpses, .trashed, logs…",
+                                    placeholder = stringResource(R.string.care_search_placeholder),
                                     palette = palette,
                                     onQueryChange = onSearchQueryChange
                                 )
@@ -341,8 +354,8 @@ fun ClearMyAppScreen(
                         } else if (!state.isScanning && state.snapshot != null) {
                             item(key = "smart-clean") {
                                 EmptyStateGlassCard(
-                                    title = "Phone storage looks spotless",
-                                    subtitle = "Zero orphaned APKs, uninstalled app corpses, or expendable logs found.",
+                                    title = stringResource(R.string.care_empty_title),
+                                    subtitle = stringResource(R.string.care_empty_subtitle),
                                     palette = palette
                                 )
                             }
@@ -377,12 +390,12 @@ fun ClearMyAppScreen(
                         val checkedBytes = items.filter { it.id in state.checkedItemIds }.sumOf { it.sizeBytes }
                         item(key = "declutter-hero") {
                             SectionScannerHeroCard(
-                                title = "Photo, Duplicate & Chat Declutter",
+                                title = stringResource(R.string.declutter_hero_title),
                                 heroBytes = if (state.snapshot != null) checkedBytes else 0L,
                                 caption = if (state.snapshot != null) {
-                                    "SHA-256 duplicates, dHash bursts & WhatsApp/Telegram Sent bloat"
+                                    stringResource(R.string.declutter_hero_caption_ready)
                                 } else {
-                                    "3-stage SHA-256 + 64-bit dHash bursts + Laplacian blur + chat cleaner"
+                                    stringResource(R.string.declutter_hero_caption_idle)
                                 },
                                 isScanning = state.isScanning,
                                 progress = state.scanProgress?.fraction ?: 0f,
@@ -419,7 +432,7 @@ fun ClearMyAppScreen(
                             item(key = "declutter-search") {
                                 GlassSearchField(
                                     query = state.searchQuery,
-                                    placeholder = "Search duplicates, dHash bursts, Sent/.Statuses, 4K videos…",
+                                    placeholder = stringResource(R.string.declutter_search_placeholder),
                                     palette = palette,
                                     onQueryChange = onSearchQueryChange
                                 )
@@ -437,8 +450,8 @@ fun ClearMyAppScreen(
                         } else if (!state.isScanning && state.snapshot != null) {
                             item(key = "declutter-clean") {
                                 EmptyStateGlassCard(
-                                    title = "No duplicate, blurry, or redundant media",
-                                    subtitle = "All scanned media files have unique digests and sharp focus.",
+                                    title = stringResource(R.string.declutter_empty_title),
+                                    subtitle = stringResource(R.string.declutter_empty_subtitle),
                                     palette = palette
                                 )
                             }
@@ -450,9 +463,9 @@ fun ClearMyAppScreen(
                         if (snap == null) {
                             item(key = "spacelens-empty-scan") {
                                 SectionScannerHeroCard(
-                                    title = "Space Lens & \"Other\" Explainer",
+                                    title = stringResource(R.string.lens_hero_title),
                                     heroBytes = 0L,
-                                    caption = "Run a local scan to map folders, explain \"Other\", and track growth trends",
+                                    caption = stringResource(R.string.lens_hero_caption_idle),
                                     isScanning = state.isScanning,
                                     progress = state.scanProgress?.fraction ?: 0f,
                                     progressLabel = state.scanProgress?.stageTitle,
@@ -493,11 +506,18 @@ fun ClearMyAppScreen(
                                                 ) {
                                                     GradientByteHero(
                                                         bytes = currentNode.sizeBytes,
-                                                        caption = "${currentNode.name} · ${currentNode.itemCount} files mapped",
+                                                        caption = stringResource(
+                                                            R.string.lens_files_mapped_format,
+                                                            currentNode.name,
+                                                            currentNode.itemCount
+                                                        ),
                                                         palette = palette
                                                     )
                                                     StatusPill(
-                                                        text = "${ByteFormatter.format(snap.storageOverview.freeBytes)} Free",
+                                                        text = stringResource(
+                                                            R.string.lens_free_format,
+                                                            ByteFormatter.format(snap.storageOverview.freeBytes)
+                                                        ),
                                                         accent = palette.secondary
                                                     )
                                                 }
@@ -509,7 +529,11 @@ fun ClearMyAppScreen(
                                                         height = 9.dp
                                                     )
                                                     Text(
-                                                        text = "${ByteFormatter.format(snap.storageOverview.usedBytes)} used of ${ByteFormatter.format(snap.storageOverview.totalBytes)} device capacity",
+                                                        text = stringResource(
+                                                            R.string.lens_used_of_total_format,
+                                                            ByteFormatter.format(snap.storageOverview.usedBytes),
+                                                            ByteFormatter.format(snap.storageOverview.totalBytes)
+                                                        ),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = TextSecondary
                                                     )
@@ -545,7 +569,7 @@ fun ClearMyAppScreen(
                                     if (snap.storageBugs.isNotEmpty()) {
                                         item(key = "bugs-header") {
                                             Text(
-                                                text = "KNOWN ANDROID STORAGE-BUG DETECTOR (${snap.storageBugs.size})",
+                                                text = stringResource(R.string.lens_bugs_header_format, snap.storageBugs.size),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color(0xFFF59E0B)
                                             )
@@ -557,7 +581,7 @@ fun ClearMyAppScreen(
 
                                     item(key = "other-header") {
                                         Text(
-                                            text = "PLAIN-LANGUAGE \"OTHER & SYSTEM\" BREAKDOWN",
+                                            text = stringResource(R.string.lens_other_header),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.secondary
                                         )
@@ -595,9 +619,9 @@ fun ClearMyAppScreen(
                                 val totalAppsFootprint = apps.sumOf { it.totalVisibleBytes }
                                 item(key = "apps-hero") {
                                     SectionScannerHeroCard(
-                                        title = "App Storage & Unused Finder",
+                                        title = stringResource(R.string.vault_apps_hero_title),
                                         heroBytes = totalAppsFootprint,
-                                        caption = "${apps.size} user apps ($unusedCount unused 60+ days) · Cache & Archive",
+                                        caption = stringResource(R.string.vault_apps_hero_caption_format, apps.size, unusedCount),
                                         isScanning = state.isScanning,
                                         progress = state.scanProgress?.fraction ?: 0f,
                                         progressLabel = state.scanProgress?.stageTitle,
@@ -622,7 +646,7 @@ fun ClearMyAppScreen(
                                     item(key = "apps-search") {
                                         GlassSearchField(
                                             query = state.searchQuery,
-                                            placeholder = "Search installed apps or package names…",
+                                            placeholder = stringResource(R.string.vault_apps_search_placeholder),
                                             palette = palette,
                                             onQueryChange = onSearchQueryChange
                                         )
@@ -671,7 +695,10 @@ fun ClearMyAppScreen(
                                             ) {
                                                 GradientByteHero(
                                                     bytes = trashBytes,
-                                                    caption = "${state.quarantineEntries.size} items held safely in .ClearMyTrash",
+                                                    caption = stringResource(
+                                                        R.string.vault_trash_caption_format,
+                                                        state.quarantineEntries.size
+                                                    ),
                                                     palette = palette
                                                 )
                                                 if (state.quarantineEntries.isNotEmpty()) {
@@ -687,12 +714,12 @@ fun ClearMyAppScreen(
                                                             modifier = Modifier.size(18.dp)
                                                         )
                                                         Spacer(modifier = Modifier.width(6.dp))
-                                                        Text("Empty Trash", color = TextPrimary)
+                                                        Text(stringResource(R.string.action_empty_trash), color = TextPrimary)
                                                     }
                                                 }
                                             }
                                             Text(
-                                                text = "Trash-First Safety: Android lacks a universal Recycle Bin for non-media files, so ClearMyAndroid quarantines items offline with their original path manifest for instant 1-tap restore.",
+                                                text = stringResource(R.string.vault_trash_safety_desc),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = TextSecondary
                                             )
@@ -703,8 +730,8 @@ fun ClearMyAppScreen(
                                 if (state.quarantineEntries.isEmpty()) {
                                     item(key = "trash-empty") {
                                         EmptyStateGlassCard(
-                                            title = "Trash Quarantine is empty",
-                                            subtitle = "Items cleaned from Care, Declutter, or Media Squeezer land here first so you can restore anything anytime.",
+                                            title = stringResource(R.string.vault_trash_empty_title),
+                                            subtitle = stringResource(R.string.vault_trash_empty_subtitle),
                                             palette = palette
                                         )
                                     }
@@ -743,12 +770,14 @@ fun ClearMyAppScreen(
         AlertDialog(
             onDismissRequest = { confirmEmptyTrash = false },
             containerColor = ObsidianElevated,
-            title = { Text("Empty Trash Quarantine?", color = TextPrimary) },
+            title = { Text(stringResource(R.string.dialog_empty_trash_title), color = TextPrimary) },
             text = {
                 Text(
-                    "Permanently delete ${state.quarantineEntries.size} quarantined items (${
+                    stringResource(
+                        R.string.dialog_empty_trash_body,
+                        state.quarantineEntries.size,
                         ByteFormatter.format(state.quarantineEntries.sumOf { it.sizeBytes })
-                    }) from device storage? This cannot be undone.",
+                    ),
                     color = TextSecondary
                 )
             },
@@ -760,14 +789,23 @@ fun ClearMyAppScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
                 ) {
-                    Text("Empty Permanently")
+                    Text(stringResource(R.string.action_empty_permanently))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmEmptyTrash = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
                 }
             }
+        )
+    }
+
+    if (state.showLanguageDialog) {
+        LanguageSwitcherDialog(
+            currentLanguage = state.selectedLanguage,
+            palette = palette,
+            onSelectLanguage = onSelectLanguage,
+            onDismiss = { onOpenLanguageDialog(false) }
         )
     }
 
@@ -776,6 +814,7 @@ fun ClearMyAppScreen(
             state = state,
             palette = palette,
             onDismiss = { onOpenSettingsSheet(false) },
+            onSelectLanguage = onSelectLanguage,
             onToggleDemoMode = onToggleDemoMode,
             onUpdateSchedule = onUpdatePreviewSchedule,
             onAddPath = onAddManualExclusion,
@@ -801,9 +840,21 @@ private fun VaultSegmentedSubBar(
         VaultSubTab.entries.forEach { tab ->
             val selected = tab == active
             val label = when (tab) {
-                VaultSubTab.APPS -> if (appCount > 0) "Apps ($appCount)" else "Apps"
-                VaultSubTab.TRASH -> if (trashCount > 0) "Trash ($trashCount)" else "Trash"
-                VaultSubTab.HISTORY -> if (historyCount > 0) "History ($historyCount)" else "History"
+                VaultSubTab.APPS -> if (appCount > 0) {
+                    stringResource(R.string.vault_tab_apps_count, appCount)
+                } else {
+                    stringResource(R.string.vault_tab_apps)
+                }
+                VaultSubTab.TRASH -> if (trashCount > 0) {
+                    stringResource(R.string.vault_tab_trash_count, trashCount)
+                } else {
+                    stringResource(R.string.vault_tab_trash)
+                }
+                VaultSubTab.HISTORY -> if (historyCount > 0) {
+                    stringResource(R.string.vault_tab_history_count, historyCount)
+                } else {
+                    stringResource(R.string.vault_tab_history)
+                }
             }
             Surface(
                 modifier = Modifier
@@ -835,9 +886,11 @@ private fun VaultSegmentedSubBar(
 private fun TopHeaderBar(
     isDemoMode: Boolean,
     trashCount: Int,
+    currentLanguage: AppLanguage,
     palette: AuroraPalette,
     onOpenTrash: () -> Unit,
     onToggleDemo: () -> Unit,
+    onOpenLanguage: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Row(
@@ -864,7 +917,7 @@ private fun TopHeaderBar(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.logo_mark),
-                    contentDescription = "ClearMyAndroid 3D Icon",
+                    contentDescription = stringResource(R.string.app_name),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(3.dp)
@@ -872,7 +925,7 @@ private fun TopHeaderBar(
             }
             Column {
                 Text(
-                    text = "ClearMyAndroid",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold,
@@ -889,10 +942,11 @@ private fun TopHeaderBar(
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
-                        text = "ZERO INTERNET · OFFLINE",
+                        text = stringResource(R.string.badge_zero_internet_offline),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFF34D399),
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -912,13 +966,18 @@ private fun TopHeaderBar(
                     border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.45f))
                 ) {
                     Text(
-                        text = "Trash ($trashCount)",
+                        text = stringResource(R.string.header_trash_count, trashCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFF34D399),
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                     )
                 }
             }
+            HeaderLanguageChip(
+                currentLanguage = currentLanguage,
+                palette = palette,
+                onClick = onOpenLanguage
+            )
             Surface(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
@@ -931,7 +990,7 @@ private fun TopHeaderBar(
                 )
             ) {
                 Text(
-                    text = if (isDemoMode) "DEMO ON" else "DEMO",
+                    text = if (isDemoMode) stringResource(R.string.header_demo_on) else stringResource(R.string.header_demo_off),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isDemoMode) Color.White else TextSecondary,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -943,7 +1002,7 @@ private fun TopHeaderBar(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
-                    contentDescription = "Settings & Schedule",
+                    contentDescription = stringResource(R.string.cd_settings_schedule),
                     tint = TextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -970,12 +1029,12 @@ private fun PermissionWelcomeBanner(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Grant Storage Access or Try Demo Mode",
+                text = stringResource(R.string.perm_banner_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = TextPrimary
             )
             Text(
-                text = "To sweep orphaned APKs, uninstalled app corpses, WhatsApp Sent/.Statuses bloat, and exact/dHash duplicates locally, grant All Files Access — or preview synthetic storage first.",
+                text = stringResource(R.string.perm_banner_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -985,14 +1044,14 @@ private fun PermissionWelcomeBanner(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
-                    Text("Grant Access", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_grant_access), style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(
                     onClick = onEnableDemo,
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
                 ) {
-                    Text("Preview Demo Mode", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    Text(stringResource(R.string.action_preview_demo), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                 }
             }
         }
@@ -1032,7 +1091,7 @@ private fun SectionScannerHeroCard(
             ) {
                 GradientByteHero(
                     bytes = heroBytes,
-                    caption = if (isScanning) (progressLabel ?: "Scanning storage…") else caption,
+                    caption = if (isScanning) (progressLabel ?: stringResource(R.string.scanning_storage_default)) else caption,
                     palette = palette,
                     modifier = Modifier.weight(1f)
                 )
@@ -1087,14 +1146,14 @@ private fun CategoryBentoGrid(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = category.title,
+                                text = category.localizedTitle(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${catItems.size} items",
+                                text = stringResource(R.string.bento_items_count, catItems.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
@@ -1129,7 +1188,7 @@ private fun GlassSearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Clear search", tint = TextSecondary)
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_clear_search), tint = TextSecondary)
                 }
             }
         },
@@ -1204,7 +1263,7 @@ private fun CleanupItemRow(
                     )
                 }
                 Text(
-                    text = "Why safe: ${item.safetyReason}",
+                    text = stringResource(R.string.item_why_safe_prefix, item.safetyReason),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
                     maxLines = 2,
@@ -1227,7 +1286,7 @@ private fun CleanupItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Block,
-                        contentDescription = "Exclude path",
+                        contentDescription = stringResource(R.string.cd_exclude_path),
                         tint = TextMuted,
                         modifier = Modifier.size(15.dp)
                     )
@@ -1337,7 +1396,11 @@ private fun SpaceNodeRow(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (node.isDirectory) "${node.itemCount} files · Tap to drill in" else "File",
+                            text = if (node.isDirectory) {
+                                stringResource(R.string.lens_folder_drill_format, node.itemCount)
+                            } else {
+                                stringResource(R.string.lens_file_single)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = TextMuted
                         )
@@ -1375,11 +1438,11 @@ private fun InstalledAppCard(
 ) {
     val supportsAndroid15Archive = Build.VERSION.SDK_INT >= 35
     val primaryBtnLabel = if (app.isUnusedOver60Days && supportsAndroid15Archive) {
-        "Archive / Info"
+        stringResource(R.string.action_archive_info)
     } else if (app.isUnusedOver60Days) {
-        "Archive / Cache"
+        stringResource(R.string.action_archive_cache)
     } else {
-        "App Info & Cache"
+        stringResource(R.string.action_app_info_cache)
     }
 
     GlassCard(
@@ -1456,7 +1519,7 @@ private fun InstalledAppCard(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, palette.secondary.copy(alpha = 0.45f))
                 ) {
-                    Text("Uninstall", style = MaterialTheme.typography.labelMedium, color = palette.secondary)
+                    Text(stringResource(R.string.action_uninstall), style = MaterialTheme.typography.labelMedium, color = palette.secondary)
                 }
             }
         }
@@ -1526,12 +1589,12 @@ private fun QuarantineEntryCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Restore", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.action_restore), style = MaterialTheme.typography.labelMedium)
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = "Delete permanently",
+                            contentDescription = stringResource(R.string.cd_delete_permanently),
                             tint = TextMuted
                         )
                     }
@@ -1589,14 +1652,15 @@ private fun BottomAuroraNav(
                 AppSection.SPACE_LENS -> Icons.Outlined.DonutLarge
                 AppSection.VAULT -> Icons.Outlined.Apps
             }
+            val tabTitle = section.localizedTitle()
 
             NavigationBarItem(
                 selected = selected,
                 onClick = { onSelectSection(section) },
-                icon = { Icon(imageVector = icon, contentDescription = section.title) },
+                icon = { Icon(imageVector = icon, contentDescription = tabTitle) },
                 label = {
                     Text(
-                        text = section.title,
+                        text = tabTitle,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1619,6 +1683,7 @@ private fun SettingsAndExclusionsDialog(
     state: ClearMyUiState,
     palette: AuroraPalette,
     onDismiss: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onToggleDemoMode: (Boolean) -> Unit,
     onUpdateSchedule: (ScanScheduleCadence, LowStorageThreshold) -> Unit,
     onAddPath: (String) -> Unit,
@@ -1631,7 +1696,7 @@ private fun SettingsAndExclusionsDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianElevated,
         title = {
-            Text("Schedule, Privacy & Exclusions", color = TextPrimary)
+            Text(stringResource(R.string.settings_dialog_title), color = TextPrimary)
         },
         text = {
             Column(
@@ -1639,9 +1704,15 @@ private fun SettingsAndExclusionsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Zero-Telemetry Proof: AndroidManifest.xml declares zero INTERNET or ACCESS_NETWORK_STATE permissions. Add the ClearMyAndroid Home-Screen Widget from your launcher anytime.",
+                    text = stringResource(R.string.settings_zero_telemetry_proof),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF34D399)
+                )
+
+                LanguageInlineSelector(
+                    currentLanguage = state.selectedLanguage,
+                    palette = palette,
+                    onSelectLanguage = onSelectLanguage
                 )
 
                 ScheduleSettingsControls(
@@ -1656,8 +1727,8 @@ private fun SettingsAndExclusionsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Synthetic Demo Mode", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                        Text("Preview sample storage, scam push shield & trends safely", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text(stringResource(R.string.settings_demo_mode_title), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                        Text(stringResource(R.string.settings_demo_mode_subtitle), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                     Switch(
                         checked = state.isDemoMode,
@@ -1685,7 +1756,7 @@ private fun SettingsAndExclusionsDialog(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
-                        Text("Add")
+                        Text(stringResource(R.string.action_add))
                     }
                 }
 
@@ -1694,7 +1765,7 @@ private fun SettingsAndExclusionsDialog(
 
                 if (allExclusions.isEmpty()) {
                     Text(
-                        text = "No excluded paths or packages yet.",
+                        text = stringResource(R.string.settings_exclusions_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -1719,7 +1790,7 @@ private fun SettingsAndExclusionsDialog(
                                         if (kind == "path") onRemovePath(value) else onRemovePackage(value)
                                     }
                                 ) {
-                                    Text("Remove", color = palette.secondary)
+                                    Text(stringResource(R.string.action_remove), color = palette.secondary)
                                 }
                             }
                         }
@@ -1729,10 +1800,33 @@ private fun SettingsAndExclusionsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = palette.primary)
+                Text(stringResource(R.string.action_done), color = palette.primary)
             }
         }
     )
+}
+
+@Composable
+private fun AppSection.localizedTitle(): String = when (this) {
+    AppSection.SMART_CARE -> stringResource(R.string.nav_care)
+    AppSection.SHIELD -> stringResource(R.string.nav_shield)
+    AppSection.DECLUTTER -> stringResource(R.string.nav_declutter)
+    AppSection.SPACE_LENS -> stringResource(R.string.nav_lens)
+    AppSection.VAULT -> stringResource(R.string.nav_vault)
+}
+
+@Composable
+private fun CleanupCategory.localizedTitle(): String = when (this) {
+    CleanupCategory.ORPHANED_APKS -> stringResource(R.string.cat_orphaned_apks)
+    CleanupCategory.EXPENDABLE_JUNK -> stringResource(R.string.cat_expendable_junk)
+    CleanupCategory.APP_CORPSES -> stringResource(R.string.cat_app_corpses)
+    CleanupCategory.EMPTY_FOLDERS -> stringResource(R.string.cat_empty_folders)
+    CleanupCategory.EXACT_DUPLICATES -> stringResource(R.string.cat_exact_duplicates)
+    CleanupCategory.SIMILAR_BURSTS -> stringResource(R.string.cat_similar_bursts)
+    CleanupCategory.BLURRY_PHOTOS -> stringResource(R.string.cat_blurry_photos)
+    CleanupCategory.MESSAGING_MEDIA -> stringResource(R.string.cat_messaging_media)
+    CleanupCategory.SCREENSHOTS -> stringResource(R.string.cat_screenshots)
+    CleanupCategory.LARGE_VIDEOS -> stringResource(R.string.cat_large_videos)
 }
 
 private fun filterCleanupItems(

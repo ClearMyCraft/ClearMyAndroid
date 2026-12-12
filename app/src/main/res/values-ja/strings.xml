@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App & System Component Labels -->
+    <string name="app_name">ClearMyAndroid</string>
+    <string name="tagline">完全オフラインのスマホクリーナー・詐欺プッシュ防御・Space Lens</string>
+    <string name="push_shield_service_name">ClearMyAndroid 詐欺プッシュ通知シールド</string>
+    <string name="share_clean_label">クリーン共有 (EXIF除去)</string>
+    <string name="cache_accessibility_label">ClearMyAndroid キャッシュ補助 (任意・実験的)</string>
+    <string name="cache_accessibility_description">手動で開始したときのみ、システムのアプリ情報画面で「キャッシュを削除」ボタンだけをタップする任意の実験的補助機能です。待機中は常に停止（CPU 0%）し、データ削除やストレージ消去は厳格にブロックされます。</string>
+
+    <!-- Home-Screen AppWidget -->
+    <string name="widget_name">ClearMyAndroid ストレージ</string>
+    <string name="widget_description">現在の空き容量、削減可能なプレビュー容量、1タップのスキャンボタンを表示します。</string>
+    <string name="widget_header">CLEARMYANDROID · オフライン</string>
+    <string name="widget_free_placeholder">ストレージ準備完了</string>
+    <string name="widget_reclaim_placeholder">今すぐスキャンをタップして確認</string>
+    <string name="widget_scan_now">今すぐスキャン</string>
+    <string name="widget_free_format">空き %1$s</string>
+    <string name="widget_ready_to_review_format">%1$s 確認可能</string>
+    <string name="widget_offline_cleaner">完全オフラインのスマホクリーナー</string>
+
+    <!-- Top Header & Live Language Switcher -->
+    <string name="badge_zero_internet_offline">通信権限ゼロ · 完全オフライン</string>
+    <string name="header_trash_count">ゴミ箱 (%1$d)</string>
+    <string name="header_demo_on">デモ ON</string>
+    <string name="header_demo_off">デモ</string>
+    <string name="cd_language_switcher">表示言語を切り替え</string>
+    <string name="cd_settings_schedule">設定とスケジュール</string>
+    <string name="language_switcher_title">アプリの表示言語</string>
+    <string name="language_switcher_subtitle">完全オフラインで画面の言語を即座に切り替え</string>
+    <string name="language_system_default">システムのデフォルト</string>
+    <string name="language_system_default_desc">Android本体またはアプリ別の言語設定に従う</string>
+
+    <!-- Bottom Navigation Tabs -->
+    <string name="nav_care">ケア</string>
+    <string name="nav_shield">シールド</string>
+    <string name="nav_declutter">整理</string>
+    <string name="nav_lens">レンズ</string>
+    <string name="nav_vault">保管庫</string>
+
+    <!-- Sub-Navigation Pills -->
+    <string name="shield_tab_push">プッシュ &amp; WebAPK</string>
+    <string name="shield_tab_popup">広告探偵</string>
+    <string name="shield_tab_privacy">プライバシー</string>
+    <string name="lens_tab_folders">フォルダ構造</string>
+    <string name="lens_tab_other">「その他」解説</string>
+    <string name="lens_tab_trends">増加トレンド</string>
+    <string name="vault_tab_apps">アプリ</string>
+    <string name="vault_tab_apps_count">アプリ (%1$d)</string>
+    <string name="vault_tab_trash">ゴミ箱</string>
+    <string name="vault_tab_trash_count">ゴミ箱 (%1$d)</string>
+    <string name="vault_tab_history">履歴</string>
+    <string name="vault_tab_history_count">履歴 (%1$d)</string>
+    <string name="apps_filter_all">すべて</string>
+    <string name="apps_filter_unused">60日以上未使用</string>
+    <string name="apps_filter_unused_count">60日+未使用 (%1$d)</string>
+    <string name="apps_filter_exp_cache">自動キャッシュ削除</string>
+
+    <!-- Primary Scan, Clean, Quarantine & Restore Actions -->
+    <string name="action_scan">スキャン</string>
+    <string name="scanning_storage_default">ストレージをスキャン中…</string>
+    <string name="action_move_to_trash_format">%1$d 件をゴミ箱へ移動 · %2$s</string>
+    <string name="action_empty_trash">ゴミ箱を空にする</string>
+    <string name="action_empty_permanently">完全に削除する</string>
+    <string name="action_restore">復元</string>
+    <string name="action_one_tap_restore_count">1タップで復元 (%1$d)</string>
+    <string name="action_export_log">ログ出力 (.txt)</string>
+    <string name="action_uninstall">アンインストール</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="action_done">完了</string>
+    <string name="action_dismiss">閉じる</string>
+    <string name="action_add">追加</string>
+    <string name="action_remove">解除</string>
+    <string name="action_grant_access">アクセスを許可</string>
+    <string name="action_preview_demo">デモモードを試す</string>
+    <string name="action_grant_usage_access">使用状況アクセスを許可</string>
+    <string name="action_refresh_audit">監査を更新</string>
+    <string name="action_enable_notification_shield">通知シールドを有効化</string>
+    <string name="action_unsubscribe">配信停止</string>
+    <string name="action_kill_channel">通知チャネル遮断</string>
+    <string name="action_uninstall_webapk">WebAPKを削除</string>
+    <string name="action_pick_photo">写真を選択</string>
+    <string name="action_preview_sample_exif">サンプルEXIFを表示</string>
+    <string name="action_scrub_and_share">EXIFを消去して共有</string>
+    <string name="action_clean_copied_link">コピーしたURLを浄化</string>
+    <string name="action_wipe_clipboard">クリップボード消去</string>
+    <string name="action_squeeze_photo">写真を圧縮</string>
+    <string name="action_demo_squeeze">48MP圧縮デモ</string>
+    <string name="action_stop_active_sweep">自動処理を停止</string>
+    <string name="action_enable_accessibility_step">1. ユーザー補助サービスを有効化</string>
+    <string name="action_auto_clear_top5">上位5アプリのキャッシュを自動削除</string>
+    <string name="action_app_info">アプリ情報</string>
+    <string name="action_app_info_revoke">情報と権限解除</string>
+    <string name="action_archive_info">アーカイブ / 情報</string>
+    <string name="action_archive_cache">アーカイブ / キャッシュ</string>
+    <string name="action_app_info_cache">アプリ情報・キャッシュ</string>
+
+    <!-- Permission Banner -->
+    <string name="perm_banner_title">ストレージ権限を許可するかデモモードをお試しください</string>
+    <string name="perm_banner_body">不要なAPK、アンインストール済みアプリの残骸、チャット送信済み重複メディア、SHA-256/dHash重複写真を端末内で検査するには全ファイルアクセスを許可するか、デモモードをお試しください。</string>
+
+    <!-- Smart Care Section -->
+    <string name="care_hero_title">スマートケア &amp; 残骸ファインダー</string>
+    <string name="care_hero_caption_ready">安全にゴミ箱（隔離保管）へ移動できます</string>
+    <string name="care_hero_caption_idle">スキャンをタップして不要なAPK・残骸・ログをオフライン検査</string>
+    <string name="care_search_placeholder">APK、削除済み残骸、.trashed、ログを絞り込み…</string>
+    <string name="care_empty_title">ストレージはとてもクリーンです</string>
+    <string name="care_empty_subtitle">不要なAPKパッケージ、削除済みアプリの残骸、一時ログは見つかりませんでした。</string>
+
+    <!-- Cleanup Categories & Item Cards -->
+    <string name="cat_orphaned_apks">不要なAPKインストーラー</string>
+    <string name="cat_expendable_junk">一時ジャンク &amp; ログ</string>
+    <string name="cat_app_corpses">削除済みアプリの残骸</string>
+    <string name="cat_empty_folders">空のフォルダ</string>
+    <string name="cat_exact_duplicates">完全一致の重複ファイル</string>
+    <string name="cat_similar_bursts">類似・連写写真</string>
+    <string name="cat_blurry_photos">ピンぼけ写真</string>
+    <string name="cat_messaging_media">チャットメディア整理</string>
+    <string name="cat_screenshots">スクショ &amp; 画面録画</string>
+    <string name="cat_large_videos">大容量動画 (100 MB+)</string>
+    <string name="bento_items_count">%1$d 件</string>
+    <string name="item_why_safe_prefix">安全な理由: %1$s</string>
+    <string name="cd_exclude_path">このパスを除外</string>
+    <string name="cd_clear_search">検索をクリア</string>
+
+    <!-- Shield Section -->
+    <string name="shield_push_header">詐欺プッシュ通知シールド</string>
+    <string name="shield_push_stats_format">危険ドメイン %1$d 件 · 自動消音 %2$d 件</string>
+    <string name="shield_status_armed">シールド稼働中</string>
+    <string name="shield_status_off">通知アクセス未設定</string>
+    <string name="shield_push_enable_desc">通知へのアクセスを許可すると、ブラウザのWebプッシュから送信元ドメインを特定し、偽ウイルス警告などの詐欺通知をオフラインで自動消去します。</string>
+    <string name="shield_auto_silence_title">偽ウイルス・詐欺プッシュを自動消音</string>
+    <string name="shield_auto_silence_subtitle">偽セキュリティ警告・認証罠・当選詐欺通知を即座にキャンセル</string>
+    <string name="shield_push_empty_title">不審なブラウザプッシュ通知はまだありません</string>
+    <string name="shield_push_empty_body">通知シールドを有効にすると、主要モバイルブラウザからのスパム通知が送信元ドメイン別に一覧表示され、1タップで遮断できます。</string>
+    <string name="shield_site_auto_muted">自動ミュート中</string>
+    <string name="shield_site_allowed">許可</string>
+    <string name="shield_webapk_header_format">不審な WEBAPK・偽 PWA スキャナー (%1$d)</string>
+    <string name="shield_tap_scan">スキャンを実行</string>
+    <string name="shield_webapk_clean_title">不審な WebAPK / PWA アプリは見つかりませんでした</string>
+    <string name="shield_webapk_clean_subtitle">org.chromium.webapk.* および sbrowser.webapk.* パッケージを検査済み。</string>
+    <string name="shield_popup_header">今ポップアップ広告を出したアプリは？</string>
+    <string name="shield_popup_suspects_count">高リスクのオーバーレイ / ステルス候補 %1$d 件</string>
+    <string name="shield_popup_desc">直近30分間のフォアグラウンド履歴と静的APK解析を組み合わせ、空白アプリ名・隠しアイコン・画面重ね合わせ表示・野良APKを特定します。</string>
+    <string name="shield_timeline_header">直近30分間のポップアップ &amp; 起動タイムライン</string>
+    <string name="shield_overlay_audit_header_format">高リスク重ね合わせ表示 &amp; ステルスAPK監査 (%1$d)</string>
+    <string name="shield_overlay_clean_title">アイコン非表示や名前なしの不審アドウェアはありません</string>
+    <string name="shield_overlay_clean_subtitle">空白ラベル、隠しアイコン、SYSTEM_ALERT_WINDOW、全画面通知、外部導入を監査済み。</string>
+    <string name="shield_exif_header">無劣化 EXIF &amp; GPS 位置情報スクラバー</string>
+    <string name="shield_exif_title">GPS座標・カメラ固有番号・端末タグを完全除去</string>
+    <string name="shield_exif_desc">画質を再圧縮せずバイナリ構造から APP1 EXIF/GPS/XMP、IPTC、PNG eXIf/tEXt、WebP EXIF チャンクのみを除去します。共有メニューの「クリーン共有」からも利用可能です。</string>
+    <string name="shield_clipboard_header">クリップボード追跡URLサニタイザー</string>
+    <string name="shield_clipboard_title">utm_*・fbclid・gclid・igshid 等の追跡パラメータを除去</string>
+    <string name="shield_clipboard_desc">動画IDや検索語などの本来のクエリは保持したまま、コピーしたURLから広告追跡コードだけを1タップでオフライン除去します。</string>
+    <string name="shield_clipboard_placeholder">またはここにURLを貼り付けて除去結果をプレビュー…</string>
+
+    <!-- Declutter & Media Squeezer Section -->
+    <string name="declutter_hero_title">写真・重複ファイル・チャット整理</string>
+    <string name="declutter_hero_caption_ready">SHA-256重複・dHash連写・チャット送信済みコピー</string>
+    <string name="declutter_hero_caption_idle">3段階SHA-256 + 64ビットdHash連写判定 + ピンぼけ検出 + チャット整理</string>
+    <string name="declutter_squeezer_header">端末内メディア圧縮（いつでも復元可能）</string>
+    <string name="declutter_squeezer_pill">画質 80% · ゴミ箱バックアップ</string>
+    <string name="declutter_squeezer_desc">巨大なカメラ写真を80% WebP/JPEG（最大2560px）へ再エンコードし、元の無加工ファイルを .ClearMyTrash に保護するため100%元に戻せます。</string>
+    <string name="declutter_search_placeholder">重複ファイル、連写、Sent/.Statuses、4K動画を検索…</string>
+    <string name="declutter_empty_title">重複・ピンぼけ・冗長なメディアはありません</string>
+    <string name="declutter_empty_subtitle">スキャンされたすべてのメディアファイルは固有で鮮明です。</string>
+
+    <!-- Space Lens Section -->
+    <string name="lens_hero_title">Space Lens &amp; 「その他」容量の解説</string>
+    <string name="lens_hero_caption_idle">ローカルスキャンを実行してフォルダ構成、「その他」の内訳、増加傾向を可視化</string>
+    <string name="lens_files_mapped_format">%1$s · %2$d ファイル解析済み</string>
+    <string name="lens_free_format">空き %1$s</string>
+    <string name="lens_used_of_total_format">端末容量 %2$s 中 %1$s を使用中</string>
+    <string name="lens_folder_drill_format">%1$d ファイル · タップして開く</string>
+    <string name="lens_file_single">ファイル</string>
+    <string name="lens_bugs_header_format">既知の ANDROID ストレージ不具合検出 (%1$d)</string>
+    <string name="lens_other_header">わかりやすい「その他・システム」容量の内訳</string>
+    <string name="lens_bucket_actionable">整理可能</string>
+    <string name="lens_bucket_protected">システム保護領域</string>
+    <string name="lens_trends_header">前回スキャンからの容量増加トレンド</string>
+    <string name="lens_trends_baseline_title">初回ベースラインを保存しました！</string>
+    <string name="lens_trends_baseline_subtitle">後日もう一度スキャンすると、どのフォルダが増えたかを正確に比較できます。</string>
+    <string name="lens_trends_delta_format">前回スキャン比 %1$s</string>
+
+    <!-- Vault (Apps, Trash, History) & Dialogs -->
+    <string name="vault_apps_hero_title">アプリ容量 &amp; 長期未使用ファインダー</string>
+    <string name="vault_apps_hero_caption_format">ユーザーアプリ %1$d 個（60日以上未使用 %2$d 個）· キャッシュとアーカイブ</string>
+    <string name="vault_apps_search_placeholder">インストール済みアプリ名またはパッケージ名を検索…</string>
+    <string name="vault_unused_grant_prompt">60日以上使っていないアプリを検出するには使用状況アクセスを許可してください</string>
+    <string name="vault_exp_cache_pill">実験的 · 任意機能</string>
+    <string name="vault_exp_cache_disclosure">透明な仕様説明: Androidの制限により他アプリの /data/data キャッシュはバックグラウンド削除できません。有効時に手動実行すると、アプリ情報画面で「キャッシュを削除」のみをタップします（CacheLabelSafetyGuardが6言語でデータ削除・ストレージ消去を厳格にブロックし、待機時はCPU 0%です）。</string>
+    <string name="vault_exp_cache_enable_label">実験的キャッシュ削除ヘルパーを有効化</string>
+    <string name="vault_trash_caption_format">%1$d 件を .ClearMyTrash に安全隔離中</string>
+    <string name="vault_trash_safety_desc">ゴミ箱優先の安全設計: ClearMyAndroidは削除対象を元のパス情報ごとローカル隔離するため、いつでも1タップで元の場所へ復元できます。</string>
+    <string name="vault_trash_empty_title">ゴミ箱（隔離保管庫）は空です</string>
+    <string name="vault_trash_empty_subtitle">ケア、整理、メディア圧縮で移動されたファイルはまずここに保管され、いつでも復元できます。</string>
+    <string name="dialog_empty_trash_title">ゴミ箱を完全に空にしますか？</string>
+    <string name="dialog_empty_trash_body">隔離保管中の %1$d 件（%2$s）を端末ストレージから完全に削除しますか？この操作は元に戻せません。</string>
+    <string name="cd_delete_permanently">完全に削除</string>
+    <string name="vault_history_header">クリーンアップ監査履歴</string>
+    <string name="vault_history_sessions_format">記録済みセッション %1$d 件</string>
+    <string name="vault_history_still_in_trash_format">%2$d 件中 %1$d 件が .ClearMyTrash から復元可能</string>
+
+    <!-- Settings, Schedule & Exclusions Dialog -->
+    <string name="settings_dialog_title">表示言語・スケジュール・除外設定</string>
+    <string name="settings_zero_telemetry_proof">ゼロ通信の証明: AndroidManifest.xml には INTERNET や ACCESS_NETWORK_STATE 権限が一切含まれていません。ホーム画面ウィジェットもランチャーからいつでも追加できます。</string>
+    <string name="settings_schedule_title">定期プレビュースキャン（読み取り専用・自動削除なし）</string>
+    <string name="settings_schedule_off">オフ</string>
+    <string name="settings_schedule_daily">毎日</string>
+    <string name="settings_schedule_weekly">毎週</string>
+    <string name="settings_low_storage_threshold">空き容量低下アラートのしきい値</string>
+    <string name="settings_demo_mode_title">合成デモモード</string>
+    <string name="settings_demo_mode_subtitle">サンプル容量・詐欺通知シールド・増加トレンドを安全に体験</string>
+    <string name="settings_exclusions_empty">除外されたパスやパッケージはまだありません。</string>
+</resources>

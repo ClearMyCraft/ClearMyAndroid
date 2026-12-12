@@ -6,7 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
+- **6-Language Native Android Localization & Live In-App Switcher (`AppLocalizer`, `LocaleStore`, `locales_config.xml`)**: Complete idiomatic resource sets for English (`values`), Español (`values-es`), Deutsch (`values-de`), Français (`values-fr`), 日本語 (`values-ja`), and 简体中文 (`values-zh-rCN`), Android 13+ Per-App Language Preferences (`android:localeConfig="@xml/locales_config"`), instant zero-restart Jetpack Compose language switching across Android 8–16, localized Home-Screen AppWidget text, and 6-language allow/deny `CacheLabelSafetyGuard` protection.
 - **Scam Push & Pop-Up Shield (`PushShieldService`, `BrowserPushScanner`, `WebApkScanner`, `AdwareDetectiveScanner`)**: Local browser web-push origin extraction (`web:` channels, `p#`/`n#` tags, subText), offline scareware & captcha-trap heuristic scoring, auto-silence toggle, 1-tap native browser Unsubscribe & Channel Kill-Switch, sneaky `WebAPK` / fake PWA scanner, and 30-minute foreground mystery pop-up timeline + blank-label / hidden-launcher / `SYSTEM_ALERT_WINDOW` adware audit.
 - **Messaging Media Deep Cleaner (`MessagingCleanerScanner`)**: Separates WhatsApp, WhatsApp Business, Telegram, and Signal `Sent` copies, hidden `.Statuses` caches, stickers/GIFs, voice notes, and large chat videos while leaving received personal photos untouched.
 - **Perceptual Photo Declutter & Reversible Media Squeezer (`PerceptualHasher`, `MediaSqueezer`)**: 64-bit `dHash` burst photo clustering keeping the sharpest shot, 2D Laplacian variance blur detection, screen recording categorization, and reversible 80% lossy photo compression backed up to `.ClearMyTrash`.

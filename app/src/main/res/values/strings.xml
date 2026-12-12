@@ -1,15 +1,215 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- App & System Component Labels -->
     <string name="app_name">ClearMyAndroid</string>
     <string name="tagline">Provably offline phone cleaner, scam push shield &amp; Space Lens</string>
     <string name="push_shield_service_name">ClearMyAndroid Scam Push Shield</string>
     <string name="share_clean_label">Share Clean (Strip EXIF)</string>
     <string name="cache_accessibility_label">ClearMyAndroid Cache Helper (Opt-In Experimental)</string>
     <string name="cache_accessibility_description">Opt-in experimental helper that taps only the Clear Cache button on system App Info screens when explicitly started by you. Inert (0% CPU) at all other times and hard-blocked from tapping Clear Data or Clear Storage.</string>
+
+    <!-- Home-Screen AppWidget -->
     <string name="widget_name">ClearMyAndroid Storage</string>
     <string name="widget_description">Displays live free storage, last preview scan reclaimable space, and a 1-tap Scan Now launcher.</string>
     <string name="widget_header">CLEARMYANDROID · OFFLINE</string>
     <string name="widget_free_placeholder">Storage Ready</string>
     <string name="widget_reclaim_placeholder">Tap Scan Now to inspect</string>
     <string name="widget_scan_now">Scan Now</string>
+    <string name="widget_free_format">%1$s free</string>
+    <string name="widget_ready_to_review_format">%1$s ready to review</string>
+    <string name="widget_offline_cleaner">100% offline phone cleaner</string>
+
+    <!-- Top Header & Live Language Switcher -->
+    <string name="badge_zero_internet_offline">ZERO INTERNET · OFFLINE</string>
+    <string name="header_trash_count">Trash (%1$d)</string>
+    <string name="header_demo_on">DEMO ON</string>
+    <string name="header_demo_off">DEMO</string>
+    <string name="cd_language_switcher">Switch App Language</string>
+    <string name="cd_settings_schedule">Settings &amp; Schedule</string>
+    <string name="language_switcher_title">App Language</string>
+    <string name="language_switcher_subtitle">Switch interface language live — 100% offline</string>
+    <string name="language_system_default">System Default</string>
+    <string name="language_system_default_desc">Follow Android device or per-app language setting</string>
+
+    <!-- Bottom Navigation Tabs -->
+    <string name="nav_care">Care</string>
+    <string name="nav_shield">Shield</string>
+    <string name="nav_declutter">Declutter</string>
+    <string name="nav_lens">Lens</string>
+    <string name="nav_vault">Vault</string>
+
+    <!-- Sub-Navigation Pills -->
+    <string name="shield_tab_push">Push &amp; WebAPKs</string>
+    <string name="shield_tab_popup">Pop-Up Detective</string>
+    <string name="shield_tab_privacy">Privacy Lab</string>
+    <string name="lens_tab_folders">Folder Tree</string>
+    <string name="lens_tab_other">\"Other\" &amp; Bugs</string>
+    <string name="lens_tab_trends">What Grew</string>
+    <string name="vault_tab_apps">Apps</string>
+    <string name="vault_tab_apps_count">Apps (%1$d)</string>
+    <string name="vault_tab_trash">Trash</string>
+    <string name="vault_tab_trash_count">Trash (%1$d)</string>
+    <string name="vault_tab_history">History</string>
+    <string name="vault_tab_history_count">History (%1$d)</string>
+    <string name="apps_filter_all">All Apps</string>
+    <string name="apps_filter_unused">Unused 60+ Days</string>
+    <string name="apps_filter_unused_count">Unused 60d+ (%1$d)</string>
+    <string name="apps_filter_exp_cache">Auto-Clear Cache</string>
+
+    <!-- Primary Scan, Clean, Quarantine & Restore Actions -->
+    <string name="action_scan">Scan</string>
+    <string name="scanning_storage_default">Scanning storage…</string>
+    <string name="action_move_to_trash_format">Move %1$d to Trash · %2$s</string>
+    <string name="action_empty_trash">Empty Trash</string>
+    <string name="action_empty_permanently">Empty Permanently</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_one_tap_restore_count">1-Tap Restore (%1$d)</string>
+    <string name="action_export_log">Export Log (.txt)</string>
+    <string name="action_uninstall">Uninstall</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_add">Add</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_grant_access">Grant Access</string>
+    <string name="action_preview_demo">Preview Demo Mode</string>
+    <string name="action_grant_usage_access">Grant Usage Access</string>
+    <string name="action_refresh_audit">Refresh Audit</string>
+    <string name="action_enable_notification_shield">Enable Notification Shield</string>
+    <string name="action_unsubscribe">Unsubscribe</string>
+    <string name="action_kill_channel">Kill Channel</string>
+    <string name="action_uninstall_webapk">Uninstall WebAPK</string>
+    <string name="action_pick_photo">Pick Photo</string>
+    <string name="action_preview_sample_exif">Preview Sample EXIF</string>
+    <string name="action_scrub_and_share">Scrub EXIF &amp; Share Clean Copy</string>
+    <string name="action_clean_copied_link">Clean Copied Link</string>
+    <string name="action_wipe_clipboard">Wipe Clipboard</string>
+    <string name="action_squeeze_photo">Squeeze Photo</string>
+    <string name="action_demo_squeeze">Demo 48 MP Squeeze</string>
+    <string name="action_stop_active_sweep">Stop Active Sweep</string>
+    <string name="action_enable_accessibility_step">1. Enable Accessibility Service</string>
+    <string name="action_auto_clear_top5">Auto-Clear Top 5 App Caches</string>
+    <string name="action_app_info">App Info</string>
+    <string name="action_app_info_revoke">App Info &amp; Revoke</string>
+    <string name="action_archive_info">Archive / Info</string>
+    <string name="action_archive_cache">Archive / Cache</string>
+    <string name="action_app_info_cache">App Info &amp; Cache</string>
+
+    <!-- Permission Banner -->
+    <string name="perm_banner_title">Grant Storage Access or Try Demo Mode</string>
+    <string name="perm_banner_body">To sweep orphaned APKs, uninstalled app corpses, chat media bloat, and exact/dHash duplicates locally, grant All Files Access — or preview synthetic storage first.</string>
+
+    <!-- Smart Care Section -->
+    <string name="care_hero_title">Smart Care &amp; CorpseFinder</string>
+    <string name="care_hero_caption_ready">ready to move safely to Trash Quarantine</string>
+    <string name="care_hero_caption_idle">Tap Scan to sweep orphaned APKs, corpses &amp; logs offline</string>
+    <string name="care_search_placeholder">Filter APKs, uninstalled corpses, .trashed, logs…</string>
+    <string name="care_empty_title">Phone storage looks spotless</string>
+    <string name="care_empty_subtitle">Zero orphaned APKs, uninstalled app corpses, or expendable logs found.</string>
+
+    <!-- Cleanup Categories & Item Cards -->
+    <string name="cat_orphaned_apks">Orphaned APK Installers</string>
+    <string name="cat_expendable_junk">Expendable Junk &amp; Logs</string>
+    <string name="cat_app_corpses">Uninstalled App Leftovers</string>
+    <string name="cat_empty_folders">Empty Folders</string>
+    <string name="cat_exact_duplicates">Exact Duplicates</string>
+    <string name="cat_similar_bursts">Similar &amp; Burst Photos</string>
+    <string name="cat_blurry_photos">Blurry Photos</string>
+    <string name="cat_messaging_media">Messaging Deep Cleaner</string>
+    <string name="cat_screenshots">Screenshots &amp; Recordings</string>
+    <string name="cat_large_videos">Oversized Videos (100 MB+)</string>
+    <string name="bento_items_count">%1$d items</string>
+    <string name="item_why_safe_prefix">Why safe: %1$s</string>
+    <string name="cd_exclude_path">Exclude path</string>
+    <string name="cd_clear_search">Clear search</string>
+
+    <!-- Shield Section -->
+    <string name="shield_push_header">SCAM PUSH NOTIFICATION SHIELD</string>
+    <string name="shield_push_stats_format">%1$d scam domains · %2$d silenced</string>
+    <string name="shield_status_armed">Shield Armed</string>
+    <string name="shield_status_off">Listener Off</string>
+    <string name="shield_push_enable_desc">Grant local Notification Access so ClearMyAndroid can extract website origins from browser web-pushes and auto-cancel fake virus scareware offline.</string>
+    <string name="shield_auto_silence_title">Auto-Silence Scareware Pushes</string>
+    <string name="shield_auto_silence_subtitle">Instantly cancel fake virus, captcha-trap &amp; prize pushes</string>
+    <string name="shield_push_empty_title">Zero browser scam pushes recorded yet</string>
+    <string name="shield_push_empty_body">Once Notification Shield is enabled, web-push spam from supported mobile browsers appears here with 1-tap domain channel kill-switches.</string>
+    <string name="shield_site_auto_muted">Auto-Muted</string>
+    <string name="shield_site_allowed">Allowed</string>
+    <string name="shield_webapk_header_format">SNEAKY WEBAPK &amp; FAKE PWA SCANNER (%1$d)</string>
+    <string name="shield_tap_scan">Tap Scan</string>
+    <string name="shield_webapk_clean_title">No sneaky WebAPK / PWA wrappers installed</string>
+    <string name="shield_webapk_clean_subtitle">Checked org.chromium.webapk.* and sbrowser.webapk.* shell packages.</string>
+    <string name="shield_popup_header">WHO JUST POPPED UP THAT AD?</string>
+    <string name="shield_popup_suspects_count">%1$d high-risk overlay / stealth suspects</string>
+    <string name="shield_popup_desc">Combines the last 30 minutes of foreground UsageStats events with static APK inspection for blank app names, hidden launcher icons, Draw-Over-Apps overlays, and sideloads.</string>
+    <string name="shield_timeline_header">RECENT POP-UP &amp; FOREGROUND TIMELINE (LAST 30 MINS)</string>
+    <string name="shield_overlay_audit_header_format">HIGH-RISK OVERLAY &amp; STEALTH APK AUDIT (%1$d)</string>
+    <string name="shield_overlay_clean_title">No hidden launcher-less or ghost-label adware found</string>
+    <string name="shield_overlay_clean_subtitle">Audited blank labels, hidden icons, SYSTEM_ALERT_WINDOW, full-screen intents &amp; sideloads.</string>
+    <string name="shield_exif_header">LOSSLESS EXIF &amp; GPS METADATA SCRUBBER</string>
+    <string name="shield_exif_title">Strip GPS, Camera Serial &amp; Device Tags</string>
+    <string name="shield_exif_desc">Removes APP1 EXIF/GPS/XMP, IPTC, PNG eXIf/tEXt, and WebP EXIF chunks at the binary container level without re-compressing pixels. Also available via Share → Share Clean.</string>
+    <string name="shield_clipboard_header">CLIPBOARD TRACKING-URL SANITIZER</string>
+    <string name="shield_clipboard_title">Strip utm_*, fbclid, gclid, igshid &amp; Click Trackers</string>
+    <string name="shield_clipboard_desc">Cleans copied links in 1 tap offline while keeping real query parameters (like video IDs, timestamps, or search terms) intact.</string>
+    <string name="shield_clipboard_placeholder">Or paste a URL here to preview stripped trackers…</string>
+
+    <!-- Declutter & Media Squeezer Section -->
+    <string name="declutter_hero_title">Photo, Duplicate &amp; Chat Declutter</string>
+    <string name="declutter_hero_caption_ready">SHA-256 duplicates, dHash bursts &amp; chat Sent bloat</string>
+    <string name="declutter_hero_caption_idle">3-stage SHA-256 + 64-bit dHash bursts + Laplacian blur + chat cleaner</string>
+    <string name="declutter_squeezer_header">ON-DEVICE MEDIA SQUEEZER (REVERSIBLE)</string>
+    <string name="declutter_squeezer_pill">80% Quality · Trash Backup</string>
+    <string name="declutter_squeezer_desc">Re-encodes oversized camera photos at 80% WebP/JPEG (max 2560 px) and backs up the untouched original in .ClearMyTrash first so compression is 100% reversible.</string>
+    <string name="declutter_search_placeholder">Search duplicates, dHash bursts, Sent/.Statuses, 4K videos…</string>
+    <string name="declutter_empty_title">No duplicate, blurry, or redundant media</string>
+    <string name="declutter_empty_subtitle">All scanned media files have unique digests and sharp focus.</string>
+
+    <!-- Space Lens Section -->
+    <string name="lens_hero_title">Space Lens &amp; \"Other\" Explainer</string>
+    <string name="lens_hero_caption_idle">Run a local scan to map folders, explain \"Other\", and track growth trends</string>
+    <string name="lens_files_mapped_format">%1$s · %2$d files mapped</string>
+    <string name="lens_free_format">%1$s Free</string>
+    <string name="lens_used_of_total_format">%1$s used of %2$s device capacity</string>
+    <string name="lens_folder_drill_format">%1$d files · Tap to drill in</string>
+    <string name="lens_file_single">File</string>
+    <string name="lens_bugs_header_format">KNOWN ANDROID STORAGE-BUG DETECTOR (%1$d)</string>
+    <string name="lens_other_header">PLAIN-LANGUAGE \"OTHER &amp; SYSTEM\" BREAKDOWN</string>
+    <string name="lens_bucket_actionable">Actionable</string>
+    <string name="lens_bucket_protected">Protected OS</string>
+    <string name="lens_trends_header">WHAT GREW SINCE LAST SCAN</string>
+    <string name="lens_trends_baseline_title">Baseline snapshot saved!</string>
+    <string name="lens_trends_baseline_subtitle">Run another scan later to compare exact folder growth deltas locally.</string>
+    <string name="lens_trends_delta_format">%1$s since previous scan</string>
+
+    <!-- Vault (Apps, Trash, History) & Dialogs -->
+    <string name="vault_apps_hero_title">App Storage &amp; Unused Finder</string>
+    <string name="vault_apps_hero_caption_format">%1$d user apps (%2$d unused 60+ days) · Cache &amp; Archive</string>
+    <string name="vault_apps_search_placeholder">Search installed apps or package names…</string>
+    <string name="vault_unused_grant_prompt">Grant Usage Access to detect apps unused for 60+ days</string>
+    <string name="vault_exp_cache_pill">Experimental · Opt-In</string>
+    <string name="vault_exp_cache_disclosure">Honest OEM Disclosure: Android restricts third-party apps from clearing other apps\' private /data/data caches silently. When opted in, this helper opens App Info and taps ONLY \"Clear cache\" (hard-blocked by CacheLabelSafetyGuard across 6 languages from ever tapping Clear Data or Clear Storage, and 0% CPU when idle).</string>
+    <string name="vault_exp_cache_enable_label">Enable Experimental Cache Helper</string>
+    <string name="vault_trash_caption_format">%1$d items held safely in .ClearMyTrash</string>
+    <string name="vault_trash_safety_desc">Trash-First Safety: Android lacks a universal Recycle Bin for non-media files, so ClearMyAndroid quarantines items offline with their original path manifest for instant 1-tap restore.</string>
+    <string name="vault_trash_empty_title">Trash Quarantine is empty</string>
+    <string name="vault_trash_empty_subtitle">Items cleaned from Care, Declutter, or Media Squeezer land here first so you can restore anything anytime.</string>
+    <string name="dialog_empty_trash_title">Empty Trash Quarantine?</string>
+    <string name="dialog_empty_trash_body">Permanently delete %1$d quarantined items (%2$s) from device storage? This cannot be undone.</string>
+    <string name="cd_delete_permanently">Delete permanently</string>
+    <string name="vault_history_header">CLEANUP AUDIT HISTORY</string>
+    <string name="vault_history_sessions_format">%1$d recorded sessions</string>
+    <string name="vault_history_still_in_trash_format">%1$d of %2$d items still in .ClearMyTrash</string>
+
+    <!-- Settings, Schedule & Exclusions Dialog -->
+    <string name="settings_dialog_title">Language, Schedule &amp; Exclusions</string>
+    <string name="settings_zero_telemetry_proof">Zero-Telemetry Proof: AndroidManifest.xml declares zero INTERNET or ACCESS_NETWORK_STATE permissions. Add the ClearMyAndroid Home-Screen Widget from your launcher anytime.</string>
+    <string name="settings_schedule_title">Scheduled Read-Only Preview Scans (Never Deletes Unattended)</string>
+    <string name="settings_schedule_off">Off</string>
+    <string name="settings_schedule_daily">Daily</string>
+    <string name="settings_schedule_weekly">Weekly</string>
+    <string name="settings_low_storage_threshold">Low-Storage Alert Threshold</string>
+    <string name="settings_demo_mode_title">Synthetic Demo Mode</string>
+    <string name="settings_demo_mode_subtitle">Preview sample storage, scam push shield &amp; trends safely</string>
+    <string name="settings_exclusions_empty">No excluded paths or packages yet.</string>
 </resources>

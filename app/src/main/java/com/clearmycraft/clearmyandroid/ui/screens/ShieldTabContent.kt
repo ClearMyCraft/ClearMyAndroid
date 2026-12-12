@@ -43,9 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.model.AdwareSuspectEntry
 import com.clearmycraft.clearmyandroid.core.model.ForegroundPopupEvent
 import com.clearmycraft.clearmyandroid.core.model.PushRiskSeverity
@@ -110,12 +112,12 @@ fun LazyListScope.shieldTabItems(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Zero browser scam pushes recorded yet",
+                                text = stringResource(R.string.shield_push_empty_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Once Notification Shield is enabled, web-push spam from Chrome, Samsung Internet, Edge, Brave, Firefox, Opera, Vivaldi, DuckDuckGo, and Kiwi appears here with 1-tap domain channel kill-switches.",
+                                text = stringResource(R.string.shield_push_empty_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -146,13 +148,13 @@ fun LazyListScope.shieldTabItems(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "SNEAKY WEBAPK & FAKE PWA SCANNER (${webApks.size})",
+                        text = stringResource(R.string.shield_webapk_header_format, webApks.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.secondary
                     )
                     if (state.snapshot == null) {
                         StatusPill(
-                            text = "Tap Scan",
+                            text = stringResource(R.string.shield_tap_scan),
                             accent = palette.primary,
                             modifier = Modifier.clickable(onClick = onRunScan)
                         )
@@ -177,12 +179,12 @@ fun LazyListScope.shieldTabItems(
                             )
                             Column {
                                 Text(
-                                    text = "No sneaky WebAPK / PWA wrappers installed",
+                                    text = stringResource(R.string.shield_webapk_clean_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "Checked org.chromium.webapk.* and sbrowser.webapk.* shell packages.",
+                                    text = stringResource(R.string.shield_webapk_clean_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
@@ -216,7 +218,7 @@ fun LazyListScope.shieldTabItems(
             if (timeline.isNotEmpty()) {
                 item(key = "timeline-header") {
                     Text(
-                        text = "RECENT POP-UP & FOREGROUND TIMELINE (LAST 30 MINS)",
+                        text = stringResource(R.string.shield_timeline_header),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.secondary,
                         modifier = Modifier.padding(top = 4.dp)
@@ -235,7 +237,7 @@ fun LazyListScope.shieldTabItems(
             val suspects = state.snapshot?.adwareSuspects.orEmpty()
             item(key = "suspects-header") {
                 Text(
-                    text = "HIGH-RISK OVERLAY & STEALTH APK AUDIT (${suspects.size})",
+                    text = stringResource(R.string.shield_overlay_audit_header_format, suspects.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.secondary,
                     modifier = Modifier.padding(top = 6.dp)
@@ -259,12 +261,12 @@ fun LazyListScope.shieldTabItems(
                             )
                             Column {
                                 Text(
-                                    text = "No hidden launcher-less or ghost-label adware found",
+                                    text = stringResource(R.string.shield_overlay_clean_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "Audited blank labels, hidden icons, SYSTEM_ALERT_WINDOW, full-screen intents & sideloads.",
+                                    text = stringResource(R.string.shield_overlay_clean_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
@@ -320,6 +322,11 @@ private fun ShieldSegmentedSubBar(
     ) {
         ShieldSubTab.entries.forEach { tab ->
             val selected = tab == active
+            val tabLabel = when (tab) {
+                ShieldSubTab.PUSH_SHIELD -> stringResource(R.string.shield_tab_push)
+                ShieldSubTab.POPUP_DETECTIVE -> stringResource(R.string.shield_tab_popup)
+                ShieldSubTab.PRIVACY_LAB -> stringResource(R.string.shield_tab_privacy)
+            }
             Surface(
                 modifier = Modifier
                     .weight(1f)
@@ -333,7 +340,7 @@ private fun ShieldSegmentedSubBar(
                 )
             ) {
                 Text(
-                    text = tab.title,
+                    text = tabLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (selected) Color.White else TextSecondary,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -371,25 +378,29 @@ private fun PushShieldOverviewCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "SCAM PUSH NOTIFICATION SHIELD",
+                        text = stringResource(R.string.shield_push_header),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.secondary
                     )
                     Text(
-                        text = "$criticalDomains scam domains · $totalBlocked silenced",
+                        text = stringResource(R.string.shield_push_stats_format, criticalDomains, totalBlocked),
                         style = MaterialTheme.typography.headlineMedium,
                         color = TextPrimary
                     )
                 }
                 StatusPill(
-                    text = if (activeListener) "Shield Armed" else "Listener Off",
+                    text = if (activeListener) {
+                        stringResource(R.string.shield_status_armed)
+                    } else {
+                        stringResource(R.string.shield_status_off)
+                    },
                     accent = if (activeListener) Color(0xFF34D399) else palette.secondary
                 )
             }
 
             if (!activeListener) {
                 Text(
-                    text = "Grant local Notification Access so ClearMyAndroid can extract website origins from browser web-pushes and auto-cancel fake virus scareware offline.",
+                    text = stringResource(R.string.shield_push_enable_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -400,7 +411,7 @@ private fun PushShieldOverviewCard(
                 ) {
                     Icon(Icons.Outlined.Shield, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Enable Notification Shield")
+                    Text(stringResource(R.string.action_enable_notification_shield))
                 }
             }
 
@@ -411,12 +422,12 @@ private fun PushShieldOverviewCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Auto-Silence Scareware Pushes",
+                        text = stringResource(R.string.shield_auto_silence_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Instantly cancel fake virus, captcha-trap & prize pushes",
+                        text = stringResource(R.string.shield_auto_silence_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -507,7 +518,11 @@ private fun PushDomainAuditCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = if (record.isAutoMuted) "Auto-Muted" else "Allowed",
+                        text = if (record.isAutoMuted) {
+                            stringResource(R.string.shield_site_auto_muted)
+                        } else {
+                            stringResource(R.string.shield_site_allowed)
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = if (record.isAutoMuted) accent else TextSecondary
                     )
@@ -525,7 +540,7 @@ private fun PushDomainAuditCard(
                             contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                         ) {
-                            Text("Unsubscribe", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.action_unsubscribe), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     OutlinedButton(
@@ -541,7 +556,7 @@ private fun PushDomainAuditCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Kill Channel", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                        Text(stringResource(R.string.action_kill_channel), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                     }
                 }
             }
@@ -605,7 +620,7 @@ private fun WebApkScamCard(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
-                    Text("Uninstall WebAPK", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_uninstall_webapk), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -628,17 +643,17 @@ private fun PopupDetectiveHeroCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "WHO JUST POPPED UP THAT AD?",
+                text = stringResource(R.string.shield_popup_header),
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.secondary
             )
             Text(
-                text = "$suspectCount high-risk overlay / stealth suspects",
+                text = stringResource(R.string.shield_popup_suspects_count, suspectCount),
                 style = MaterialTheme.typography.headlineMedium,
                 color = TextPrimary
             )
             Text(
-                text = "Combines the last 30 minutes of foreground UsageStats events with static APK inspection for blank app names, hidden launcher icons, Draw-Over-Apps overlays, and sideloads.",
+                text = stringResource(R.string.shield_popup_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -649,7 +664,7 @@ private fun PopupDetectiveHeroCard(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
-                        Text("Grant Usage Access", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.action_grant_usage_access), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 OutlinedButton(
@@ -657,7 +672,7 @@ private fun PopupDetectiveHeroCard(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                 ) {
-                    Text("Refresh Audit", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    Text(stringResource(R.string.action_refresh_audit), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                 }
             }
         }
@@ -721,14 +736,14 @@ private fun ForegroundTimelineCard(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                     ) {
-                        Text("App Info", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                        Text(stringResource(R.string.action_app_info), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                     }
                     Button(
                         onClick = onUninstall,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
-                        Text("Uninstall", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.action_uninstall), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -804,14 +819,14 @@ private fun AdwareSuspectCard(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                 ) {
-                    Text("App Info & Revoke", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    Text(stringResource(R.string.action_app_info_revoke), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                 }
                 Button(
                     onClick = onUninstall,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
-                    Text("Uninstall", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_uninstall), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -834,18 +849,18 @@ private fun ExifScrubberCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "LOSSLESS EXIF & GPS METADATA SCRUBBER",
+                text = stringResource(R.string.shield_exif_header),
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.secondary
             )
             Text(
-                text = "Strip GPS, Camera Serial & Device Tags",
+                text = stringResource(R.string.shield_exif_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Removes APP1 EXIF/GPS/XMP, IPTC, PNG eXIf/tEXt, and WebP EXIF chunks at the binary container level without re-compressing pixels. Also available in any Gallery app via Share → \"Share Clean (Strip EXIF)\".",
+                text = stringResource(R.string.shield_exif_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -858,7 +873,7 @@ private fun ExifScrubberCard(
                 ) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Pick Photo", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_pick_photo), style = MaterialTheme.typography.labelMedium)
                 }
                 if (state.isDemoMode) {
                     OutlinedButton(
@@ -866,7 +881,7 @@ private fun ExifScrubberCard(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                     ) {
-                        Text("Preview Sample EXIF", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                        Text(stringResource(R.string.action_preview_sample_exif), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                     }
                 }
             }
@@ -932,7 +947,7 @@ private fun ExifScrubberCard(
                         ) {
                             Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Scrub EXIF & Share Clean Copy")
+                            Text(stringResource(R.string.action_scrub_and_share))
                         }
                     }
                 }
@@ -959,18 +974,18 @@ private fun ClipboardSanitizerCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "CLIPBOARD TRACKING-URL SANITIZER",
+                text = stringResource(R.string.shield_clipboard_header),
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.secondary
             )
             Text(
-                text = "Strip utm_*, fbclid, gclid, igshid & Click Trackers",
+                text = stringResource(R.string.shield_clipboard_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Cleans copied links in 1 tap offline while keeping real query parameters (like video IDs, timestamps, or search terms) intact.",
+                text = stringResource(R.string.shield_clipboard_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -983,7 +998,7 @@ private fun ClipboardSanitizerCard(
                 ) {
                     Icon(Icons.Outlined.LinkOff, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Clean Copied Link", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_clean_copied_link), style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(
                     onClick = onWipeClipboard,
@@ -997,7 +1012,7 @@ private fun ClipboardSanitizerCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Wipe Clipboard", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    Text(stringResource(R.string.action_wipe_clipboard), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
                 }
             }
 
@@ -1009,7 +1024,7 @@ private fun ClipboardSanitizerCard(
                 },
                 placeholder = {
                     Text(
-                        "Or paste a URL here to preview stripped trackers…",
+                        stringResource(R.string.shield_clipboard_placeholder),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )

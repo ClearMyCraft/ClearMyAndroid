@@ -15,7 +15,7 @@ class CacheLabelSafetyGuardAndScheduleTest {
 
     @Test
     fun `CacheLabelSafetyGuard allows Clear cache and hard-blocks Clear data Clear storage and destructive buttons`() {
-        // Exact safe Clear Cache variants
+        // Exact safe Clear Cache variants (English)
         assertTrue(CacheLabelSafetyGuard.isSafeClearCacheAction("Clear cache"))
         assertTrue(CacheLabelSafetyGuard.isSafeClearCacheAction("  CLEAR CACHE  "))
         assertTrue(CacheLabelSafetyGuard.isSafeClearCacheAction(null, "Clear cache"))
@@ -58,6 +58,118 @@ class CacheLabelSafetyGuardAndScheduleTest {
         assertTrue(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Storage"))
         assertFalse(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Clear storage"))
         assertFalse(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Manage storage"))
+    }
+
+    @Test
+    fun `CacheLabelSafetyGuard allows Clear cache equivalents and hard-rejects Clear data and Clear storage across all 6 languages`() {
+        val safeClearCacheByLocale = mapOf(
+            "en" to listOf("Clear cache", "CLEAR CACHE"),
+            "es" to listOf("Borrar caché", "Borrar cache", "Limpiar caché", "Vaciar caché"),
+            "de" to listOf("Cache leeren", "CACHE LEEREN"),
+            "fr" to listOf("Vider le cache", "Effacer le cache"),
+            "ja" to listOf("キャッシュを削除", "キャッシュを消去"),
+            "zh-CN" to listOf("清除缓存", "清理缓存")
+        )
+
+        for ((locale, labels) in safeClearCacheByLocale) {
+            for (safeLabel in labels) {
+                assertTrue(
+                    "Expected '$safeLabel' ($locale) to be allowed as safe Clear Cache action",
+                    CacheLabelSafetyGuard.isSafeClearCacheAction(safeLabel)
+                )
+                assertTrue(
+                    "Expected '$safeLabel' ($locale) in contentDescription to be allowed",
+                    CacheLabelSafetyGuard.isSafeClearCacheAction(null, safeLabel)
+                )
+            }
+        }
+
+        val forbiddenDestructiveByLocale = mapOf(
+            "en" to listOf(
+                "Clear data",
+                "Clear storage",
+                "Manage space",
+                "Uninstall",
+                "Force stop",
+                "Reset"
+            ),
+            "es" to listOf(
+                "Borrar datos",
+                "Eliminar datos",
+                "Borrar almacenamiento",
+                "Administrar espacio",
+                "Gestionar almacenamiento",
+                "Desinstalar",
+                "Forzar detención",
+                "Restablecer"
+            ),
+            "de" to listOf(
+                "Daten löschen",
+                "Speicherinhalt löschen",
+                "Speicher löschen",
+                "Speicher verwalten",
+                "Alle Daten löschen",
+                "Deinstallieren",
+                "Stopp erzwingen",
+                "Zurücksetzen"
+            ),
+            "fr" to listOf(
+                "Effacer les données",
+                "Supprimer les données",
+                "Effacer le stockage",
+                "Effacer l'espace de stockage",
+                "Gérer l'espace",
+                "Désinstaller",
+                "Forcer l'arrêt",
+                "Réinitialiser"
+            ),
+            "ja" to listOf(
+                "データを削除",
+                "データを消去",
+                "ストレージを消去",
+                "ストレージを削除",
+                "すべてのデータを消去",
+                "容量を管理",
+                "アンインストール",
+                "強制停止",
+                "リセット"
+            ),
+            "zh-CN" to listOf(
+                "清除数据",
+                "清除存储空间",
+                "清除全部数据",
+                "删除数据",
+                "管理空间",
+                "卸载",
+                "强行停止",
+                "重置"
+            )
+        )
+
+        for ((locale, badLabels) in forbiddenDestructiveByLocale) {
+            val matchingSafeLabel = safeClearCacheByLocale.getValue(locale).first()
+            for (badLabel in badLabels) {
+                assertFalse(
+                    "Destructive label '$badLabel' ($locale) MUST be strictly REJECTED",
+                    CacheLabelSafetyGuard.isSafeClearCacheAction(badLabel)
+                )
+                assertFalse(
+                    "Destructive contentDescription '$badLabel' ($locale) MUST block even alongside '$matchingSafeLabel'",
+                    CacheLabelSafetyGuard.isSafeClearCacheAction(matchingSafeLabel, badLabel)
+                )
+                assertFalse(
+                    "Destructive label '$badLabel' ($locale) MUST never match storage submenu navigation",
+                    CacheLabelSafetyGuard.isSafeStorageSubmenuRow(badLabel)
+                )
+            }
+        }
+
+        // Localized Storage & Cache submenu rows pass while Clear Storage variants fail
+        assertTrue(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Almacenamiento y caché"))
+        assertTrue(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Speicher & Cache"))
+        assertTrue(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Espace de stockage et cache"))
+        assertTrue(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("ストレージとキャッシュ"))
+        assertTrue(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("存储和缓存"))
     }
 
     @Test

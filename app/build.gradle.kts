@@ -8,11 +8,11 @@ plugins {
 
 val appVersionName: String = System.getenv("APP_VERSION_NAME")
     ?.takeIf { it.isNotBlank() }
-    ?: "0.1.0"
+    ?: "0.2.0"
 
 val appVersionCode: Int = System.getenv("APP_VERSION_CODE")
     ?.toIntOrNull()
-    ?: 1
+    ?: 2
 
 android {
     namespace = "com.clearmycraft.clearmyandroid"

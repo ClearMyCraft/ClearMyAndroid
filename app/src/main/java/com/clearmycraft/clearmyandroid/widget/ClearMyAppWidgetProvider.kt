@@ -12,6 +12,8 @@ import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.automation.PreviewScheduleStore
 import com.clearmycraft.clearmyandroid.core.platform.AndroidPlatformAdapters
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppLocalizer
+import com.clearmycraft.clearmyandroid.localization.LocaleStore
 
 /**
  * Native Home-Screen Storage & Preview Scan AppWidget.
@@ -46,20 +48,28 @@ class ClearMyAppWidgetProvider : AppWidgetProvider() {
         }
 
         private fun buildRemoteViews(context: Context): RemoteViews {
+            val selectedLanguage = LocaleStore(AndroidPlatformAdapters.localeConfigFile(context)).read()
+            val localizedCtx = runCatching {
+                AppLocalizer.wrapContext(context, selectedLanguage).first
+            }.getOrDefault(context)
+
             val overview = AndroidPlatformAdapters.readStorageOverview()
             val scheduleSnap = PreviewScheduleStore(AndroidPlatformAdapters.scheduleConfigFile(context)).read()
 
             val freeBytes = if (overview.freeBytes > 0L) overview.freeBytes else scheduleSnap.lastFreeBytes
             val freeLabel = if (freeBytes > 0L) {
-                "${ByteFormatter.format(freeBytes)} free"
+                localizedCtx.getString(R.string.widget_free_format, ByteFormatter.format(freeBytes))
             } else {
-                "Tap Scan Now"
+                localizedCtx.getString(R.string.widget_free_placeholder)
             }
 
             val reclaimLabel = if (scheduleSnap.lastPreviewReclaimableBytes > 0L) {
-                "${ByteFormatter.format(scheduleSnap.lastPreviewReclaimableBytes)} ready to review"
+                localizedCtx.getString(
+                    R.string.widget_ready_to_review_format,
+                    ByteFormatter.format(scheduleSnap.lastPreviewReclaimableBytes)
+                )
             } else {
-                "100% offline phone cleaner"
+                localizedCtx.getString(R.string.widget_offline_cleaner)
             }
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
@@ -73,8 +83,10 @@ class ClearMyAppWidgetProvider : AppWidgetProvider() {
             )
 
             return RemoteViews(context.packageName, R.layout.widget_clearmy_storage).apply {
+                setTextViewText(R.id.widget_title, localizedCtx.getString(R.string.widget_header))
                 setTextViewText(R.id.widget_free_space, freeLabel)
                 setTextViewText(R.id.widget_reclaimable, reclaimLabel)
+                setTextViewText(R.id.widget_scan_button, localizedCtx.getString(R.string.widget_scan_now))
                 setOnClickPendingIntent(R.id.widget_root, pendingIntent)
                 setOnClickPendingIntent(R.id.widget_scan_button, pendingIntent)
             }

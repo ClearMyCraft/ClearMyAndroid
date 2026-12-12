@@ -64,6 +64,8 @@ object AndroidPlatformAdapters {
 
     fun storageTrendsFile(context: Context): File = File(context.filesDir, "storage_trends.json")
 
+    fun localeConfigFile(context: Context): File = File(context.filesDir, "locale_config.json")
+
     fun hasFullStorageAccess(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()

@@ -41,6 +41,8 @@ import com.clearmycraft.clearmyandroid.core.scanner.SystemStorageExplainer
 import com.clearmycraft.clearmyandroid.core.shield.PushActionBridge
 import com.clearmycraft.clearmyandroid.core.shield.PushAuditStore
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppLanguage
+import com.clearmycraft.clearmyandroid.localization.LocaleStore
 import com.clearmycraft.clearmyandroid.service.ScanSchedulerJobService
 import com.clearmycraft.clearmyandroid.widget.ClearMyAppWidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +102,8 @@ data class ClearMyUiState(
     val quarantineEntries: List<QuarantineEntry> = emptyList(),
     val excludedPaths: Set<String> = emptySet(),
     val excludedPackages: Set<String> = emptySet(),
+    val selectedLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val showLanguageDialog: Boolean = false,
     val statusBannerMessage: String? = null,
     val showSettingsSheet: Boolean = false
 )
@@ -112,6 +116,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     private val scheduleStore = PreviewScheduleStore(AndroidPlatformAdapters.scheduleConfigFile(application))
     private val historyStore = CleanupHistoryStore(AndroidPlatformAdapters.cleanupHistoryFile(application))
     private val trendStore = StorageTrendStore(AndroidPlatformAdapters.storageTrendsFile(application))
+    private val localeStore = LocaleStore(AndroidPlatformAdapters.localeConfigFile(application))
 
     private val demoQuarantine = mutableListOf<QuarantineEntry>()
     private val demoPushRecords = mutableListOf<PushSiteAuditRecord>()
@@ -178,6 +183,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         } else {
             scheduleStore.read()
         }
+        val persistedLanguage = localeStore.read()
 
         _uiState.update { state ->
             state.copy(
@@ -193,7 +199,8 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 cleanupHistorySessions = historyEntries,
                 quarantineEntries = trashEntries,
                 excludedPaths = exclusionStore.excludedPaths(),
-                excludedPackages = exclusionStore.excludedPackages()
+                excludedPackages = exclusionStore.excludedPackages(),
+                selectedLanguage = persistedLanguage
             )
         }
     }
@@ -323,6 +330,22 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(showSettingsSheet = visible) }
     }
 
+    fun setLanguageDialogVisible(visible: Boolean) {
+        _uiState.update { it.copy(showLanguageDialog = visible) }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        val ctx = getApplication<Application>()
+        localeStore.write(language)
+        _uiState.update {
+            it.copy(
+                selectedLanguage = language,
+                showLanguageDialog = false
+            )
+        }
+        ClearMyAppWidgetProvider.updateAllWidgets(ctx)
+    }
+
     fun dismissBannerMessage() {
         _uiState.update { it.copy(statusBannerMessage = null) }
     }
@@ -439,7 +462,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                             "Device Make & Model",
                             "Camera Serial / Lens Info",
                             "Capture Timestamp",
-                            "Adobe XMP Metadata"
+                            "XMP Container Metadata"
                         )
                     ),
                     lastActionSummary = "Stripped 37.5 KB of EXIF/GPS metadata — clean lossless copy ready."

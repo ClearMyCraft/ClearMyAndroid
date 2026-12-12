@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App & System Component Labels -->
+    <string name="app_name">ClearMyAndroid</string>
+    <string name="tagline">零联网纯离线手机清理、诈骗推送护盾与空间透镜</string>
+    <string name="push_shield_service_name">ClearMyAndroid 诈骗推送护盾</string>
+    <string name="share_clean_label">净享图片 (抹除 EXIF)</string>
+    <string name="cache_accessibility_label">ClearMyAndroid 缓存清理助手 (可选实验功能)</string>
+    <string name="cache_accessibility_description">可选实验性辅助功能：仅在您手动启动时点击系统应用信息页中的“清除缓存”按钮。平时完全休眠（0% CPU），并严格禁止点击“清除数据”或“清除存储空间”。</string>
+
+    <!-- Home-Screen AppWidget -->
+    <string name="widget_name">ClearMyAndroid 存储空间</string>
+    <string name="widget_description">实时显示可用存储空间、上次预览扫描可释放容量以及一键扫描入口。</string>
+    <string name="widget_header">CLEARMYANDROID · 纯离线</string>
+    <string name="widget_free_placeholder">存储就绪</string>
+    <string name="widget_reclaim_placeholder">点按“立即扫描”开始检查</string>
+    <string name="widget_scan_now">立即扫描</string>
+    <string name="widget_free_format">%1$s 可用</string>
+    <string name="widget_ready_to_review_format">%1$s 待清理确认</string>
+    <string name="widget_offline_cleaner">100% 纯离线手机清理工具</string>
+
+    <!-- Top Header & Live Language Switcher -->
+    <string name="badge_zero_internet_offline">零网络权限 · 纯离线</string>
+    <string name="header_trash_count">回收站 (%1$d)</string>
+    <string name="header_demo_on">演示已开</string>
+    <string name="header_demo_off">演示</string>
+    <string name="cd_language_switcher">切换应用语言</string>
+    <string name="cd_settings_schedule">设置与定时预览</string>
+    <string name="language_switcher_title">应用语言</string>
+    <string name="language_switcher_subtitle">100% 纯离线实时切换界面语言</string>
+    <string name="language_system_default">跟随系统默认</string>
+    <string name="language_system_default_desc">跟随 Android 系统语言或分应用语言偏好</string>
+
+    <!-- Bottom Navigation Tabs -->
+    <string name="nav_care">清理</string>
+    <string name="nav_shield">护盾</string>
+    <string name="nav_declutter">整理</string>
+    <string name="nav_lens">透镜</string>
+    <string name="nav_vault">宝库</string>
+
+    <!-- Sub-Navigation Pills -->
+    <string name="shield_tab_push">推送与 WebAPK</string>
+    <string name="shield_tab_popup">弹窗侦探</string>
+    <string name="shield_tab_privacy">隐私实验室</string>
+    <string name="lens_tab_folders">目录树</string>
+    <string name="lens_tab_other">“其他”与故障</string>
+    <string name="lens_tab_trends">增长趋势</string>
+    <string name="vault_tab_apps">应用</string>
+    <string name="vault_tab_apps_count">应用 (%1$d)</string>
+    <string name="vault_tab_trash">回收站</string>
+    <string name="vault_tab_trash_count">回收站 (%1$d)</string>
+    <string name="vault_tab_history">记录</string>
+    <string name="vault_tab_history_count">记录 (%1$d)</string>
+    <string name="apps_filter_all">全部应用</string>
+    <string name="apps_filter_unused">60天+未用</string>
+    <string name="apps_filter_unused_count">60天+未用 (%1$d)</string>
+    <string name="apps_filter_exp_cache">自动清缓存</string>
+
+    <!-- Primary Scan, Clean, Quarantine & Restore Actions -->
+    <string name="action_scan">扫描</string>
+    <string name="scanning_storage_default">正在扫描本地存储…</string>
+    <string name="action_move_to_trash_format">移入回收站 (%1$d 项) · %2$s</string>
+    <string name="action_empty_trash">清空回收站</string>
+    <string name="action_empty_permanently">永久清空</string>
+    <string name="action_restore">恢复</string>
+    <string name="action_one_tap_restore_count">一键恢复 (%1$d)</string>
+    <string name="action_export_log">导出日志 (.txt)</string>
+    <string name="action_uninstall">卸载</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_done">完成</string>
+    <string name="action_dismiss">关闭</string>
+    <string name="action_add">添加</string>
+    <string name="action_remove">移除</string>
+    <string name="action_grant_access">授予访问权限</string>
+    <string name="action_preview_demo">体验演示模式</string>
+    <string name="action_grant_usage_access">授予使用情况权限</string>
+    <string name="action_refresh_audit">刷新审计</string>
+    <string name="action_enable_notification_shield">开启通知护盾</string>
+    <string name="action_unsubscribe">退订推送</string>
+    <string name="action_kill_channel">封禁通知渠道</string>
+    <string name="action_uninstall_webapk">卸载 WebAPK</string>
+    <string name="action_pick_photo">选择照片</string>
+    <string name="action_preview_sample_exif">预览示例 EXIF</string>
+    <string name="action_scrub_and_share">抹除 EXIF 并净享</string>
+    <string name="action_clean_copied_link">净化已复制链接</string>
+    <string name="action_wipe_clipboard">清空剪贴板</string>
+    <string name="action_squeeze_photo">压缩照片</string>
+    <string name="action_demo_squeeze">演示 48MP 压缩</string>
+    <string name="action_stop_active_sweep">停止当前清理</string>
+    <string name="action_enable_accessibility_step">1. 开启无障碍辅助服务</string>
+    <string name="action_auto_clear_top5">自动清理前 5 个应用缓存</string>
+    <string name="action_app_info">应用信息</string>
+    <string name="action_app_info_revoke">应用信息与撤权</string>
+    <string name="action_archive_info">归档 / 信息</string>
+    <string name="action_archive_cache">归档 / 缓存</string>
+    <string name="action_app_info_cache">应用信息与缓存</string>
+
+    <!-- Permission Banner -->
+    <string name="perm_banner_title">授予存储权限或先体验演示模式</string>
+    <string name="perm_banner_body">如需在本地扫描残留 APK 安装包、已卸载应用目录残骸、聊天冗余发送缓存以及 SHA-256/dHash 重复照片，请授予所有文件访问权限，或先预览合成演示模式。</string>
+
+    <!-- Smart Care Section -->
+    <string name="care_hero_title">智能清理与卸载残骸扫描</string>
+    <string name="care_hero_caption_ready">可安全移入本地隔离回收站</string>
+    <string name="care_hero_caption_idle">点按“扫描”离线排查残留 APK、应用残骸与临时日志</string>
+    <string name="care_search_placeholder">筛选 APK、已卸载残骸、.trashed、日志…</string>
+    <string name="care_empty_title">手机存储空间非常干净</string>
+    <string name="care_empty_subtitle">未发现残留 APK 安装包、已卸载应用残骸或冗余临时日志。</string>
+
+    <!-- Cleanup Categories & Item Cards -->
+    <string name="cat_orphaned_apks">残留 APK 安装包</string>
+    <string name="cat_expendable_junk">临时垃圾与日志</string>
+    <string name="cat_app_corpses">已卸载应用残骸</string>
+    <string name="cat_empty_folders">空文件夹</string>
+    <string name="cat_exact_duplicates">完全重复文件</string>
+    <string name="cat_similar_bursts">相似与连拍照片</string>
+    <string name="cat_blurry_photos">模糊失焦照片</string>
+    <string name="cat_messaging_media">聊天媒体深度清理</string>
+    <string name="cat_screenshots">截图与录屏</string>
+    <string name="cat_large_videos">超大视频 (100 MB+)</string>
+    <string name="bento_items_count">%1$d 项</string>
+    <string name="item_why_safe_prefix">安全说明：%1$s</string>
+    <string name="cd_exclude_path">排除此路径</string>
+    <string name="cd_clear_search">清除搜索</string>
+
+    <!-- Shield Section -->
+    <string name="shield_push_header">浏览器诈骗推送拦截护盾</string>
+    <string name="shield_push_stats_format">%1$d 个高危域名 · 已静音 %2$d 条</string>
+    <string name="shield_status_armed">护盾已守护</string>
+    <string name="shield_status_off">监听未开启</string>
+    <string name="shield_push_enable_desc">授予本地通知访问权限后，ClearMyAndroid 可离线提取浏览器网页推送的真实来源域名，并自动拦截假冒病毒恐吓弹窗。</string>
+    <string name="shield_auto_silence_title">自动拦截恐吓与诈骗推送</string>
+    <string name="shield_auto_silence_subtitle">即时取消假病毒警报、验证码陷阱与虚假中奖通知</string>
+    <string name="shield_push_empty_title">暂未记录到浏览器诈骗推送</string>
+    <string name="shield_push_empty_body">开启通知护盾后，来自主流移动浏览器的网页垃圾推送将在此按域名归档，支持一键封禁对应通知渠道。</string>
+    <string name="shield_site_auto_muted">已自动静音</string>
+    <string name="shield_site_allowed">允许</string>
+    <string name="shield_webapk_header_format">伪装 WEBAPK 与虚假 PWA 扫描器 (%1$d)</string>
+    <string name="shield_tap_scan">点按扫描</string>
+    <string name="shield_webapk_clean_title">未发现可疑 WebAPK 或伪装网页应用</string>
+    <string name="shield_webapk_clean_subtitle">已核查 org.chromium.webapk.* 与 sbrowser.webapk.* 外壳包。</string>
+    <string name="shield_popup_header">刚才究竟是谁弹出了广告？</string>
+    <string name="shield_popup_suspects_count">%1$d 个高风险悬浮窗 / 隐蔽应用嫌疑项</string>
+    <string name="shield_popup_desc">结合最近 30 分钟的前台活动时间线与 APK 静态审计，精准识别空白应用名、隐藏桌面图标、悬浮窗覆盖权限及侧载安装包。</string>
+    <string name="shield_timeline_header">最近 30 分钟弹窗与前台活动时间线</string>
+    <string name="shield_overlay_audit_header_format">高风险悬浮窗与隐蔽 APK 审计 (%1$d)</string>
+    <string name="shield_overlay_clean_title">未发现隐藏图标或空白名称的恶意广告应用</string>
+    <string name="shield_overlay_clean_subtitle">已审计空白名称、隐藏图标、SYSTEM_ALERT_WINDOW、全屏意图及外部侧载。</string>
+    <string name="shield_exif_header">无损 EXIF 与 GPS 位置元数据抹除器</string>
+    <string name="shield_exif_title">剥离 GPS 坐标、相机序列号与设备标签</string>
+    <string name="shield_exif_desc">在二进制容器层无损移除 APP1 EXIF/GPS/XMP、IPTC、PNG eXIf/tEXt 与 WebP EXIF 数据块，不重压缩像素。也可通过系统分享 → 净享图片使用。</string>
+    <string name="shield_clipboard_header">剪贴板追踪链接净化器</string>
+    <string name="shield_clipboard_title">一键剥离 utm_*、fbclid、gclid、igshid 等追踪参数</string>
+    <string name="shield_clipboard_desc">离线一键净化复制的网址，同时完整保留视频编号、时间戳或搜索词等真实查询参数。</string>
+    <string name="shield_clipboard_placeholder">或在此粘贴网址以预览剥离的追踪参数…</string>
+
+    <!-- Declutter & Media Squeezer Section -->
+    <string name="declutter_hero_title">照片、重复文件与聊天媒体整理</string>
+    <string name="declutter_hero_caption_ready">SHA-256 完全重复、dHash 连拍与聊天已发送冗余</string>
+    <string name="declutter_hero_caption_idle">三阶段 SHA-256 + 64 位 dHash 连拍聚类 + 模糊检测 + 聊天清理</string>
+    <string name="declutter_squeezer_header">本地无忧照片瘦身（100% 可逆）</string>
+    <string name="declutter_squeezer_pill">80% 画质 · 回收站备份原图</string>
+    <string name="declutter_squeezer_desc">将超大相机照片按 80% WebP/JPEG（最大 2560 px）重编码，并预先将无损原图备份至 .ClearMyTrash，随时可一键无损还原。</string>
+    <string name="declutter_search_placeholder">搜索重复文件、连拍照片、Sent/.Statuses、4K 视频…</string>
+    <string name="declutter_empty_title">未发现重复、模糊或冗余媒体文件</string>
+    <string name="declutter_empty_subtitle">所有已扫描的媒体文件均具有唯一摘要且对焦清晰。</string>
+
+    <!-- Space Lens Section -->
+    <string name="lens_hero_title">空间透镜与“其他”存储解析</string>
+    <string name="lens_hero_caption_idle">运行本地扫描以映射目录占用、解析“其他”空间并追踪增长趋势</string>
+    <string name="lens_files_mapped_format">%1$s · 已映射 %2$d 个文件</string>
+    <string name="lens_free_format">可用 %1$s</string>
+    <string name="lens_used_of_total_format">已用 %1$s / 设备总容量 %2$s</string>
+    <string name="lens_folder_drill_format">%1$d 个文件 · 点按深入查看</string>
+    <string name="lens_file_single">文件</string>
+    <string name="lens_bugs_header_format">已知 ANDROID 存储异常检测器 (%1$d)</string>
+    <string name="lens_other_header">通俗易懂的“其他与系统”占用拆解</string>
+    <string name="lens_bucket_actionable">可清理</string>
+    <string name="lens_bucket_protected">系统受保护</string>
+    <string name="lens_trends_header">自上次扫描以来的存储增长</string>
+    <string name="lens_trends_baseline_title">基准存储快照已保存！</string>
+    <string name="lens_trends_baseline_subtitle">稍后再次运行扫描，即可在本地精确对比各目录的容量增减。</string>
+    <string name="lens_trends_delta_format">较上次扫描 %1$s</string>
+
+    <!-- Vault (Apps, Trash, History) & Dialogs -->
+    <string name="vault_apps_hero_title">应用空间与长期闲置检测</string>
+    <string name="vault_apps_hero_caption_format">%1$d 个用户应用（%2$d 个超 60 天未用）· 缓存与归档</string>
+    <string name="vault_apps_search_placeholder">搜索已安装应用名称或包名…</string>
+    <string name="vault_unused_grant_prompt">授予使用情况访问权限，即可识别超过 60 天未打开的闲置应用</string>
+    <string name="vault_exp_cache_pill">实验功能 · 自愿开启</string>
+    <string name="vault_exp_cache_disclosure">透明 OEM 说明：Android 禁止第三方应用静默清理其他应用的 /data/data 私有缓存。开启后，本助手仅在您手动启动时打开应用信息页并只点击“清除缓存”（由 CacheLabelSafetyGuard 在 6 种语言下硬性拦截清除数据或存储空间，闲置时 0% CPU）。</string>
+    <string name="vault_exp_cache_enable_label">启用实验性缓存清理助手</string>
+    <string name="vault_trash_caption_format">%1$d 项安全保存在 .ClearMyTrash 隔离区</string>
+    <string name="vault_trash_safety_desc">回收站优先安全机制：ClearMyAndroid 在离线隔离文件的同时完整记录原始路径清单，支持随时一键原位恢复。</string>
+    <string name="vault_trash_empty_title">隔离回收站为空</string>
+    <string name="vault_trash_empty_subtitle">从智能清理、整理或照片瘦身移除的项目都会先存放在此处，方便您随时还原。</string>
+    <string name="dialog_empty_trash_title">清空隔离回收站？</string>
+    <string name="dialog_empty_trash_body">确定从设备存储中永久删除 %1$d 个隔离项目（%2$s）吗？此操作无法撤销。</string>
+    <string name="cd_delete_permanently">永久删除</string>
+    <string name="vault_history_header">清理审计历史记录</string>
+    <string name="vault_history_sessions_format">已记录 %1$d 次清理会话</string>
+    <string name="vault_history_still_in_trash_format">%2$d 项中仍有 %1$d 项保存在 .ClearMyTrash</string>
+
+    <!-- Settings, Schedule & Exclusions Dialog -->
+    <string name="settings_dialog_title">语言、定时预览与排除列表</string>
+    <string name="settings_zero_telemetry_proof">零遥测铁证：AndroidManifest.xml 未声明任何 INTERNET 或 ACCESS_NETWORK_STATE 权限。您可随时从桌面启动器添加 ClearMyAndroid 存储小组件。</string>
+    <string name="settings_schedule_title">定时只读预览扫描（绝不后台自动删文件）</string>
+    <string name="settings_schedule_off">关闭</string>
+    <string name="settings_schedule_daily">每天</string>
+    <string name="settings_schedule_weekly">每周</string>
+    <string name="settings_low_storage_threshold">低存储空间提醒阈值</string>
+    <string name="settings_demo_mode_title">合成演示模式</string>
+    <string name="settings_demo_mode_subtitle">零磁盘写入安全预览示例存储、诈骗推送护盾与增长趋势</string>
+    <string name="settings_exclusions_empty">暂未添加任何排除路径或应用包名。</string>
+</resources>

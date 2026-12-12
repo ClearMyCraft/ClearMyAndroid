@@ -36,11 +36,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.model.AppSection
 import com.clearmycraft.clearmyandroid.core.model.VaultSubTab
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
@@ -196,7 +199,7 @@ fun ScanOrbButton(
     isScanning: Boolean,
     progressFraction: Float,
     palette: AuroraPalette,
-    label: String = "Scan",
+    label: String = stringResource(R.string.action_scan),
     onClick: () -> Unit
 ) {
     val infinite = rememberInfiniteTransition(label = "orbPulse")
@@ -274,9 +277,12 @@ fun ScanOrbButton(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelLarge,
                             color = Color.White,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     }
                 }
