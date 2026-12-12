@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Run unit tests & build debug + release APKs
+        env:
+          APP_VERSION_NAME: "0.1.0-ci.${{ github.run_number }}"
+          APP_VERSION_CODE: "${{ github.run_number }}"
+        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --no-daemon
+
+      - name: Verify APK signature & zero-INTERNET guarantee
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)"
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          PERMS="$("$AAPT2" dump permissions "$APK")"
+          echo "$PERMS"
+          if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
+            echo "ERROR: Forbidden INTERNET permission detected in release APK!"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$APK" "dist/ClearMyAndroid-0.1.0-ci.${{ github.run_number }}.apk"
+          (cd dist && sha256sum ClearMyAndroid-*.apk > SHA256SUMS.txt)
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClearMyAndroid-ci-${{ github.run_number }}
+          path: |
+            dist/ClearMyAndroid-*.apk
+            dist/SHA256SUMS.txt
+          retention-days: 14

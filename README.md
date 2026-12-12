@@ -1,0 +1,96 @@
+<div align="center">
+
+<a href="https://clearmycraft.com/clearmyandroid">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banners/clearmyandroid-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/banners/clearmyandroid-hero-light.png">
+    <img alt="ClearMyAndroid — Free, open-source native Android phone cleaner, CorpseFinder & Space Lens in Kotlin 2 & Jetpack Compose" src="docs/brand/banners/clearmyandroid-hero-dark.png" width="100%">
+  </picture>
+</a>
+
+<p>
+  <a href="https://github.com/ClearMyCraft/ClearMyAndroid/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ClearMyCraft/ClearMyAndroid/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
+  <a href="https://github.com/ClearMyCraft/ClearMyAndroid/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ClearMyCraft/ClearMyAndroid?include_prereleases&sort=semver&style=flat-square&color=7c5cff"></a>
+  <img alt="Kotlin 2 · Android 8.0–15+" src="https://img.shields.io/badge/Kotlin%202-Android%208.0--15%2B-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+  <img alt="Zero INTERNET Permission" src="https://img.shields.io/badge/privacy-zero%20INTERNET%20permission-10b981?style=flat-square">
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square"></a>
+</p>
+
+<p>
+  <a href="https://github.com/ClearMyCraft/ClearMyAndroid/releases"><b>Download (.apk)</b></a> ·
+  <a href="https://clearmycraft.com/clearmyandroid"><b>Website</b></a> ·
+  <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
+  <a href="CONTRIBUTING.md"><b>Contributing</b></a>
+</p>
+
+</div>
+
+**ClearMyAndroid** is a free, open-source native Android phone cleaner, uninstalled-app CorpseFinder, 3-stage SHA-256 duplicate remover, and Space Lens storage map written in **Kotlin 2** and **Jetpack Compose** (~1.6 MB signed release APK for Android 8.0–15+).
+
+It declares **zero `android.permission.INTERNET` permission** — enforced by `ManifestPrivacyTest` on every CI run — so it is provably incapable of phoning home, serving ads, or uploading file metadata. Cleaned items move into a local **Trash Quarantine** (`.ClearMyTrash`) first for instant 1-tap restore.
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/smart-care.png" alt="ClearMyAndroid Smart Care & CorpseFinder" width="100%">
+      <sub><b>Smart Care &amp; CorpseFinder</b> — Orphaned APKs, uninstalled app corpses, thumbnail caches &amp; empty folder trees.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/declutter.png" alt="ClearMyAndroid 3-Stage SHA-256 Deduplicator" width="100%">
+      <sub><b>Declutter</b> — 3-stage byte + partial + full SHA-256 duplicates (oldest original kept), 100 MB+ videos &amp; chat media.</sub>
+    </td>
+  </tr>
+</table>
+
+## What's Inside
+
+- **Provable Zero-Telemetry Privacy** — Zero `INTERNET` or `ACCESS_NETWORK_STATE` in `AndroidManifest.xml`, zero Google Play Services, and `dependenciesInfo` disabled for F-Droid & reproducible sideloading.
+- **Smart Care** — Classifies `.apk` / `.apks` / `.xapk` installers as *Already Installed*, *Outdated Version*, or *Standalone APK*, sweeps `.thumbnails`, `.tmp` / `.log` / `.bak` remnants & crash dumps, and prunes bottom-up empty folder subtrees while skipping `Android/data`, `Android/obb`, and `DCIM/Camera`.
+- **CorpseFinder** — Cross-references `Android/media/<pkg>`, `Download/<App>`, `Pictures/<App>`, `Movies/<App>`, and vendor directories against `PackageManager` and a strict OS allowlist to surface orphaned folders from uninstalled apps.
+- **Duplicates & Media Declutter** — 3-stage exact duplicate engine (exact byte size → 16 KB head+tail partial SHA-256 → full streaming SHA-256) keeping the oldest original unchecked by default, alongside `100 MB+` videos, aged screenshots, and WhatsApp / Telegram media caches.
+- **Space Lens & Apps Manager** — Drill-down hierarchical folder map of `/storage/emulated/0` with proportional bars, plus an installed apps manager with 1-tap native **App Info → Clear Cache** and **Uninstall**.
+- **Trash-First Quarantine & Exclusions** — Moves cleaned files into app-private `.ClearMyTrash` with a JSON path manifest for 1-tap restore, paired with persistent path & package exclusions.
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/space-lens.png" alt="ClearMyAndroid Space Lens storage map" width="100%">
+      <sub><b>Space Lens</b> — Hierarchical `/storage/emulated/0` folder tree with proportional usage bars and breadcrumbs.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/apps-trash.png" alt="ClearMyAndroid Trash Quarantine & App Storage Manager" width="100%">
+      <sub><b>Trash &amp; Apps</b> — 1-tap restore from `.ClearMyTrash` quarantine plus native app cache &amp; uninstall shortcuts.</sub>
+    </td>
+  </tr>
+</table>
+
+## Install
+
+1. Download `ClearMyAndroid-<version>.apk` (or rolling [**Nightly**](https://github.com/ClearMyCraft/ClearMyAndroid/releases/tag/nightly)) from [**GitHub Releases**](https://github.com/ClearMyCraft/ClearMyAndroid/releases) and verify its digest against `SHA256SUMS.txt`.
+2. Open the `.apk` on any Android 8.0–15+ phone (allow *Install unknown apps* if prompted).
+3. Tap **Grant Access** (`All Files Access` on Android 11+) so Smart Care and CorpseFinder can inspect shared storage, or tap **DEMO** anytime to preview synthetic Pixel / Galaxy storage safely.
+
+## Build from Source
+
+Requires **JDK 17** and **Android SDK 36**:
+
+```bash
+git clone https://github.com/ClearMyCraft/ClearMyAndroid.git
+cd ClearMyAndroid
+./gradlew testDebugUnitTest assembleDebug assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Launch straight into synthetic Demo Mode via `adb` (zero disk writes):
+
+```bash
+adb shell am start -n com.clearmycraft.clearmyandroid/.MainActivity --ez demo true
+```
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for scanner boundaries, hashing stages, and Trash Quarantine safety invariants.
+
+## Contributing & License
+
+Contributions, CorpseFinder package signatures, translations, and bug reports are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Part of [**Clear My Craft**](https://clearmycraft.com) · Licensed under [**GPL-3.0-or-later**](LICENSE).

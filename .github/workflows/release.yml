@@ -1,0 +1,137 @@
+name: Release
+
+# Builds ClearMyAndroid on GitHub-hosted Ubuntu runners and publishes a signed APK + SHA256SUMS.txt.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to (re)build, e.g. v0.1.0'
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Tag to build and publish'
+        required: true
+        type: string
+      version:
+        description: 'Version stamped into the APK (defaults to the tag without "v")'
+        required: false
+        type: string
+      nightly:
+        description: 'Publish as the rolling nightly pre-release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      NIGHTLY: ${{ inputs.nightly && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-${TAG#v}}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$NIGHTLY" == "true" || "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Run unit tests & assemble signed release APK
+        env:
+          APP_VERSION_NAME: ${{ steps.version.outputs.version }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
+
+      - name: Package & verify APK + SHA256SUMS.txt
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)"
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          PERMS="$("$AAPT2" dump permissions "$APK")"
+          if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
+            echo "ERROR: Forbidden INTERNET permission detected in release APK!"
+            exit 1
+          fi
+          mkdir -p dist
+          OUT_APK="ClearMyAndroid-${VERSION}.apk"
+          cp "$APK" "dist/${OUT_APK}"
+          (cd dist && sha256sum "${OUT_APK}" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Build release notes
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ "$NIGHTLY" = "true" ]; then
+            {
+              echo "Automatic rolling build of \`main\` at ${GITHUB_SHA::7} — provably offline (\`zero android.permission.INTERNET\`)."
+              echo
+              echo "### Latest changes"
+              git log -15 --pretty='- %s (%h)'
+            } > "$RUNNER_TEMP/notes.md"
+          fi
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "ClearMyAndroid ${VERSION} release." > "$RUNNER_TEMP/notes.md"
+          fi
+          cat >> "$RUNNER_TEMP/notes.md" <<'NOTES'
+
+          ---
+          **Install:** Download `ClearMyAndroid-<version>.apk`, verify its digest against `SHA256SUMS.txt`, and open it on any Android 8.0–15+ phone.
+          NOTES
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.NIGHTLY == 'true' && 'ClearMyAndroid Nightly' || format('ClearMyAndroid {0}', steps.version.outputs.version) }}
+          body_path: ${{ runner.temp }}/notes.md
+          generate_release_notes: ${{ env.NIGHTLY != 'true' }}
+          make_latest: ${{ steps.version.outputs.prerelease == 'true' && 'false' || 'true' }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          files: |
+            dist/ClearMyAndroid-*.apk
+            dist/SHA256SUMS.txt

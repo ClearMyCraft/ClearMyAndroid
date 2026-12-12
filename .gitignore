@@ -1,0 +1,22 @@
+# Gradle & Android Studio
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+captures/
+output-metadata.json
+
+# Keystores (except community debug/open-source fallback if explicitly tracked, keep private *.jks out)
+*.keystore
+!app/keystore/community-release.jks
+
+# macOS / OS
+.DS_Store
+Thumbs.db
+
+# Dist / local release staging
+dist/
