@@ -1,7 +1,9 @@
 package com.clearmycraft.clearmyandroid.core.shield
 
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.model.AdwareSuspectEntry
 import com.clearmycraft.clearmyandroid.core.model.ForegroundPopupEvent
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 
 /**
  * "Who Just Popped Up That Ad?" Mystery Pop-Up Adware Detective.
@@ -12,7 +14,8 @@ import com.clearmycraft.clearmyandroid.core.model.ForegroundPopupEvent
  */
 class AdwareDetectiveScanner(
     private val minimumSuspectScore: Int = 25,
-    private val selfPackagePrefixes: Set<String> = setOf("com.clearmycraft.clearmyandroid")
+    private val selfPackagePrefixes: Set<String> = setOf("com.clearmycraft.clearmyandroid"),
+    private val strings: AppStrings = AppStrings.DefaultEnglish
 ) {
 
     data class InstalledAppSecurityProfile(
@@ -55,25 +58,25 @@ class AdwareDetectiveScanner(
 
     fun evaluateProfile(profile: InstalledAppSecurityProfile): AdwareSuspectEntry {
         var score = 0
-        val reasons = mutableListOf<String>()
+        val canonicalReasons = mutableListOf<String>()
 
         val strippedInvisible = profile.rawLabel.replace(INVISIBLE_CHARS_REGEX, "").trim()
         val hasBlankLabel = strippedInvisible.isEmpty()
         if (hasBlankLabel) {
             score += 45
-            reasons += "Blank or invisible app name"
+            canonicalReasons += "Blank or invisible app name"
         }
 
         if (!profile.hasLauncherIcon) {
             score += 40
-            reasons += "Hidden from app drawer (no launcher icon)"
+            canonicalReasons += "Hidden from app drawer (no launcher icon)"
         }
 
         val declaresOverlay = PERM_SYSTEM_ALERT_WINDOW in profile.requestedPermissions ||
             profile.hasOverlayPermissionGranted
         if (declaresOverlay) {
             score += if (profile.hasOverlayPermissionGranted) 32 else 22
-            reasons += if (profile.hasOverlayPermissionGranted) {
+            canonicalReasons += if (profile.hasOverlayPermissionGranted) {
                 "Active Draw-Over-Apps pop-up permission"
             } else {
                 "Requests Draw-Over-Apps overlay (SYSTEM_ALERT_WINDOW)"
@@ -83,26 +86,28 @@ class AdwareDetectiveScanner(
         val usesFullScreen = PERM_USE_FULL_SCREEN_INTENT in profile.requestedPermissions
         if (usesFullScreen) {
             score += 20
-            reasons += "Full-screen lock-screen pop-up intent"
+            canonicalReasons += "Full-screen lock-screen pop-up intent"
         }
 
         if (profile.isDeviceAdmin) {
             score += 30
-            reasons += "Device Admin privilege (can block uninstall)"
+            canonicalReasons += "Device Admin privilege (can block uninstall)"
         }
 
         val installerLower = profile.installerPackage?.trim()?.lowercase()
         val isSideloaded = installerLower == null || installerLower !in TRUSTED_INSTALLER_PACKAGES
         if (isSideloaded) {
             score += 18
-            reasons += "Sideloaded outside verified app stores"
+            canonicalReasons += "Sideloaded outside verified app stores"
         }
 
         val displayLabel = if (hasBlankLabel) {
-            "[Unnamed APK · ${profile.packageName}]"
+            strings.get(R.string.adware_unnamed_apk_format, "adware_unnamed_apk_format", profile.packageName)
         } else {
             strippedInvisible
         }
+
+        val localizedReasons = canonicalReasons.map { strings.localizeAdwareReason(it) }
 
         return AdwareSuspectEntry(
             packageName = profile.packageName,
@@ -115,8 +120,10 @@ class AdwareDetectiveScanner(
             isSideloaded = isSideloaded,
             installerPackage = profile.installerPackage,
             riskScore = score.coerceIn(0, 100),
-            riskReasons = reasons,
-            apkSizeBytes = profile.apkSizeBytes
+            riskReasons = localizedReasons,
+            apkSizeBytes = profile.apkSizeBytes,
+            hasOverlayPermissionGranted = profile.hasOverlayPermissionGranted,
+            canonicalReasons = canonicalReasons
         )
     }
 
@@ -137,13 +144,16 @@ class AdwareDetectiveScanner(
             .take(25)
             .map { evt ->
                 val evaluated = evaluatedCache[evt.packageName]
+                val canonicalTop = evaluated?.canonicalReasons?.take(2).orEmpty()
                 ForegroundPopupEvent(
                     packageName = evt.packageName,
                     appLabel = evaluated?.displayLabel ?: evt.packageName.substringAfterLast('.'),
                     className = evt.className,
                     timestampEpochMs = evt.timestampEpochMs,
                     riskScore = evaluated?.riskScore ?: 0,
-                    riskBadges = evaluated?.riskReasons?.take(2).orEmpty()
+                    riskBadges = evaluated?.riskReasons?.take(2).orEmpty(),
+                    hasBlankOrInvisibleLabel = evaluated?.hasBlankOrInvisibleLabel == true,
+                    canonicalBadges = canonicalTop
                 )
             }
     }

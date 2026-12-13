@@ -2,8 +2,10 @@ package com.clearmycraft.clearmyandroid.core.scanner
 
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.CleanupItemSpec
 import com.clearmycraft.clearmyandroid.core.safety.ExclusionStore
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 import java.io.FileInputStream
 import java.io.RandomAccessFile
@@ -31,7 +33,11 @@ class MediaDeclutterScanner(
     private val blurVarianceThreshold: Double = 45.0,
     private val maxPerceptualPhotos: Int = 450,
     private val luminanceLoader: PerceptualHasher.ImageLuminanceLoader = PerceptualHasher.androidBitmapLoader,
-    private val messagingCleanerScanner: MessagingCleanerScanner = MessagingCleanerScanner(exclusionStore),
+    private val strings: AppStrings = AppStrings.DefaultEnglish,
+    private val messagingCleanerScanner: MessagingCleanerScanner = MessagingCleanerScanner(
+        exclusionStore = exclusionStore,
+        strings = strings
+    ),
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
 
@@ -123,34 +129,40 @@ class MediaDeclutterScanner(
             val origRel = ByteFormatter.shortenPath(group.original.absolutePath, storageRoot.absolutePath)
 
             // Oldest original is ALWAYS unchecked by default so at least one copy stays safe
-            items += CleanupItem(
+            items += CleanupItem.fromSpec(
                 id = "dup-orig:${group.original.absolutePath}",
                 path = group.original.absolutePath,
-                title = group.original.name,
-                subtitle = "$origRel · SHA-256 $shortHash (Oldest original preserved)",
                 category = CleanupCategory.EXACT_DUPLICATES,
                 sizeBytes = group.sizeBytes,
                 lastModifiedEpochMs = group.original.lastModified(),
+                spec = CleanupItemSpec.ExactDuplicateOriginal(
+                    fileName = group.original.name,
+                    relPath = origRel,
+                    shortHash = shortHash
+                ),
+                strings = strings,
                 isDirectory = false,
                 checkedByDefault = false,
-                badge = "Original (Kept)",
                 duplicateGroupId = groupId,
                 sha256Hex = group.sha256Hex
             )
 
             for (dup in group.duplicates) {
                 val dupRel = ByteFormatter.shortenPath(dup.absolutePath, storageRoot.absolutePath)
-                items += CleanupItem(
+                items += CleanupItem.fromSpec(
                     id = "dup-copy:${dup.absolutePath}",
                     path = dup.absolutePath,
-                    title = dup.name,
-                    subtitle = "$dupRel · Exact SHA-256 match with ${group.original.name}",
                     category = CleanupCategory.EXACT_DUPLICATES,
                     sizeBytes = dup.length(),
                     lastModifiedEpochMs = dup.lastModified(),
+                    spec = CleanupItemSpec.ExactDuplicateCopy(
+                        fileName = dup.name,
+                        relPath = dupRel,
+                        originalFileName = group.original.name
+                    ),
+                    strings = strings,
                     isDirectory = false,
                     checkedByDefault = true,
-                    badge = "Exact Duplicate",
                     duplicateGroupId = groupId,
                     sha256Hex = group.sha256Hex
                 )
@@ -212,17 +224,21 @@ class MediaDeclutterScanner(
             clusteredPaths += best.file.absolutePath
             val bestRel = ByteFormatter.shortenPath(best.file.absolutePath, storageRoot.absolutePath)
 
-            items += CleanupItem(
+            items += CleanupItem.fromSpec(
                 id = "burst-best:${best.file.absolutePath}",
                 path = best.file.absolutePath,
-                title = best.file.name,
-                subtitle = "$bestRel · dHash $hashHex · Sharpness ${best.laplacianVariance.toInt()} (Best shot preserved)",
                 category = CleanupCategory.SIMILAR_BURSTS,
                 sizeBytes = best.file.length(),
                 lastModifiedEpochMs = best.file.lastModified(),
+                spec = CleanupItemSpec.SimilarBurstBest(
+                    fileName = best.file.name,
+                    relPath = bestRel,
+                    hashHex = hashHex,
+                    sharpnessScore = best.laplacianVariance.toInt()
+                ),
+                strings = strings,
                 isDirectory = false,
                 checkedByDefault = false,
-                badge = "Best Shot (Kept)",
                 duplicateGroupId = "burst-$hashHex"
             )
 
@@ -230,17 +246,22 @@ class MediaDeclutterScanner(
                 clusteredPaths += alt.file.absolutePath
                 val dist = PerceptualHasher.hammingDistance(best.dHash64, alt.dHash64)
                 val altRel = ByteFormatter.shortenPath(alt.file.absolutePath, storageRoot.absolutePath)
-                items += CleanupItem(
+                items += CleanupItem.fromSpec(
                     id = "burst-alt:${alt.file.absolutePath}",
                     path = alt.file.absolutePath,
-                    title = alt.file.name,
-                    subtitle = "$altRel · Similar to ${best.file.name} (dHash Δ$dist · Sharpness ${alt.laplacianVariance.toInt()})",
                     category = CleanupCategory.SIMILAR_BURSTS,
                     sizeBytes = alt.file.length(),
                     lastModifiedEpochMs = alt.file.lastModified(),
+                    spec = CleanupItemSpec.SimilarBurstAlternative(
+                        fileName = alt.file.name,
+                        relPath = altRel,
+                        bestFileName = best.file.name,
+                        hammingDelta = dist,
+                        sharpnessScore = alt.laplacianVariance.toInt()
+                    ),
+                    strings = strings,
                     isDirectory = false,
                     checkedByDefault = true,
-                    badge = "Similar Burst",
                     duplicateGroupId = "burst-$hashHex"
                 )
             }
@@ -252,17 +273,20 @@ class MediaDeclutterScanner(
             if (analysis.laplacianVariance < blurVarianceThreshold) {
                 val rel = ByteFormatter.shortenPath(analysis.file.absolutePath, storageRoot.absolutePath)
                 val scoreTxt = String.format(Locale.US, "%.1f", analysis.laplacianVariance)
-                items += CleanupItem(
+                items += CleanupItem.fromSpec(
                     id = "blur:${analysis.file.absolutePath}",
                     path = analysis.file.absolutePath,
-                    title = analysis.file.name,
-                    subtitle = "$rel · Low Laplacian sharpness ($scoreTxt)",
                     category = CleanupCategory.BLURRY_PHOTOS,
                     sizeBytes = analysis.file.length(),
                     lastModifiedEpochMs = analysis.file.lastModified(),
+                    spec = CleanupItemSpec.BlurryPhoto(
+                        fileName = analysis.file.name,
+                        relPath = rel,
+                        scoreFormatted = scoreTxt
+                    ),
+                    strings = strings,
                     isDirectory = false,
-                    checkedByDefault = false,
-                    badge = "Blurry Photo"
+                    checkedByDefault = false
                 )
             }
         }
@@ -277,17 +301,20 @@ class MediaDeclutterScanner(
             if (ext in VIDEO_EXTENSIONS && file.length() >= largeVideoThresholdBytes && !isExcluded(file.absolutePath)) {
                 if (isScreenRecordingFile(storageRoot, file)) return@walkMediaFiles
                 val rel = ByteFormatter.shortenPath(file.absolutePath, storageRoot.absolutePath)
-                videos += CleanupItem(
+                videos += CleanupItem.fromSpec(
                     id = "video:${file.absolutePath}",
                     path = file.absolutePath,
-                    title = file.name,
-                    subtitle = "$rel · ${ByteFormatter.format(file.length())} video",
                     category = CleanupCategory.LARGE_VIDEOS,
                     sizeBytes = file.length(),
                     lastModifiedEpochMs = file.lastModified(),
+                    spec = CleanupItemSpec.LargeVideo(
+                        fileName = file.name,
+                        relPath = rel,
+                        formattedSize = ByteFormatter.format(file.length())
+                    ),
+                    strings = strings,
                     isDirectory = false,
-                    checkedByDefault = false,
-                    badge = "100 MB+ Video"
+                    checkedByDefault = false
                 )
             }
         }
@@ -322,17 +349,20 @@ class MediaDeclutterScanner(
                 if (!isImage && !isRecording) return@forEach
                 if (file.lastModified() <= cutoff || isRecording) {
                     val rel = ByteFormatter.shortenPath(file.absolutePath, storageRoot.absolutePath)
-                    items += CleanupItem(
+                    items += CleanupItem.fromSpec(
                         id = "shot:${file.absolutePath}",
                         path = file.absolutePath,
-                        title = file.name,
-                        subtitle = rel,
                         category = CleanupCategory.SCREENSHOTS,
                         sizeBytes = file.length(),
                         lastModifiedEpochMs = file.lastModified(),
+                        spec = CleanupItemSpec.ScreenCapture(
+                            fileName = file.name,
+                            relPath = rel,
+                            isRecording = isRecording
+                        ),
+                        strings = strings,
                         isDirectory = false,
-                        checkedByDefault = false,
-                        badge = if (isRecording) "Screen Recording" else "Old Screenshot"
+                        checkedByDefault = false
                     )
                 }
             }
@@ -388,7 +418,6 @@ class MediaDeclutterScanner(
         fun partialHeadTailSha256(file: File): String {
             val length = file.length()
             val digest = MessageDigest.getInstance("SHA-256")
-            // Mix exact file length into partial digest to prevent cross-size collisions
             for (shift in 56 downTo 0 step 8) {
                 digest.update(((length ushr shift) and 0xFF).toByte())
             }

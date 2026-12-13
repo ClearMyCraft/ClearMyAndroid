@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.automation.CacheAutomationCoordinator
 import com.clearmycraft.clearmyandroid.core.automation.CacheAutomationSessionState
 import com.clearmycraft.clearmyandroid.core.automation.LowStorageThreshold
@@ -16,6 +17,7 @@ import com.clearmycraft.clearmyandroid.core.model.AppSection
 import com.clearmycraft.clearmyandroid.core.model.AppsFilterMode
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.CleanupItemSpec
 import com.clearmycraft.clearmyandroid.core.model.PushSiteAuditRecord
 import com.clearmycraft.clearmyandroid.core.model.QuarantineEntry
 import com.clearmycraft.clearmyandroid.core.model.ScanProgress
@@ -42,6 +44,7 @@ import com.clearmycraft.clearmyandroid.core.shield.PushActionBridge
 import com.clearmycraft.clearmyandroid.core.shield.PushAuditStore
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
 import com.clearmycraft.clearmyandroid.localization.AppLanguage
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import com.clearmycraft.clearmyandroid.localization.LocaleStore
 import com.clearmycraft.clearmyandroid.service.ScanSchedulerJobService
 import com.clearmycraft.clearmyandroid.widget.ClearMyAppWidgetProvider
@@ -59,8 +62,33 @@ data class InspectedPhotoState(
     val sourceUri: Uri?,
     val displayName: String,
     val inspection: PrivacyScrubber.MetadataInspection,
-    val lastActionSummary: String? = null
-)
+    val localizedDetectedFields: List<String> = inspection.detectedFields,
+    val lastActionSummary: String? = null,
+    val isDemoSample: Boolean = false,
+    val lastStrippedBytes: Int? = null,
+    val lastRawStrippedFields: List<String>? = null
+) {
+    fun relocalize(strings: AppStrings): InspectedPhotoState {
+        val localizedFields = inspection.detectedFields.map { strings.localizeExifField(it) }
+        val localizedSummary = when {
+            isDemoSample && lastActionSummary != null -> strings.get(
+                R.string.exif_summary_demo_ready_format,
+                "exif_summary_demo_ready_format",
+                ByteFormatter.format(inspection.metadataBytes.toLong())
+            )
+            lastStrippedBytes != null -> AndroidPlatformAdapters.formatExifScrubSummary(
+                strippedByteCount = lastStrippedBytes,
+                rawStrippedFields = lastRawStrippedFields.orEmpty(),
+                strings = strings
+            )
+            else -> lastActionSummary
+        }
+        return copy(
+            localizedDetectedFields = localizedFields,
+            lastActionSummary = localizedSummary
+        )
+    }
+}
 
 data class MediaSqueezeUiSummary(
     val fileName: String,
@@ -121,6 +149,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     private val demoQuarantine = mutableListOf<QuarantineEntry>()
     private val demoPushRecords = mutableListOf<PushSiteAuditRecord>()
     private val demoHistorySessions = mutableListOf<CleanupSessionRecord>()
+    private var activeBannerBuilder: ((AppStrings) -> String)? = null
 
     private val _uiState = MutableStateFlow(ClearMyUiState())
     val uiState: StateFlow<ClearMyUiState> = _uiState.asStateFlow()
@@ -141,6 +170,20 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun activeStrings(language: AppLanguage = _uiState.value.selectedLanguage): AppStrings {
+        return AppStrings.fromContext(getApplication(), language)
+    }
+
+    private fun buildBanner(builder: (AppStrings) -> String): String {
+        activeBannerBuilder = builder
+        return builder(activeStrings())
+    }
+
+    private fun clearBanner(): String? {
+        activeBannerBuilder = null
+        return null
+    }
+
     fun applyLaunchIntent(forceDemo: Boolean) {
         refreshPermissionsAndStores()
         if (forceDemo) {
@@ -154,6 +197,9 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
     fun refreshPermissionsAndStores() {
         val ctx = getApplication<Application>()
+        val persistedLanguage = localeStore.read()
+        val strings = activeStrings(persistedLanguage)
+
         val full = AndroidPlatformAdapters.hasFullStorageAccess(ctx)
         val partial = AndroidPlatformAdapters.hasPartialMediaAccess(ctx)
         val notifEnabled = AndroidPlatformAdapters.isNotificationListenerEnabled(ctx)
@@ -162,16 +208,28 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         val shizuku = AndroidPlatformAdapters.isShizukuInstalled(ctx)
 
         val isDemo = _uiState.value.isDemoMode
-        val trashEntries = if (isDemo) demoQuarantine.toList() else quarantineManager.listEntries()
+        if (isDemo) {
+            for (i in demoQuarantine.indices) {
+                demoQuarantine[i] = demoQuarantine[i].relocalize(strings)
+            }
+            for (i in demoPushRecords.indices) {
+                demoPushRecords[i] = demoPushRecords[i].relocalize(strings)
+            }
+            for (i in demoHistorySessions.indices) {
+                demoHistorySessions[i] = demoHistorySessions[i].relocalize(strings)
+            }
+        }
+
+        val trashEntries = if (isDemo) demoQuarantine.toList() else quarantineManager.listEntries(strings)
         val pushEntries = if (isDemo) {
             demoPushRecords.toList()
         } else {
-            pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds())
+            pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds(), strings)
         }
         val historyEntries = if (isDemo) {
             demoHistorySessions.toList()
         } else {
-            historyStore.listSessions()
+            historyStore.listSessions(strings)
         }
         val autoSilence = if (isDemo) {
             _uiState.value.autoSilenceScareware
@@ -183,7 +241,6 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         } else {
             scheduleStore.read()
         }
-        val persistedLanguage = localeStore.read()
 
         _uiState.update { state ->
             state.copy(
@@ -200,15 +257,20 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 quarantineEntries = trashEntries,
                 excludedPaths = exclusionStore.excludedPaths(),
                 excludedPackages = exclusionStore.excludedPackages(),
-                selectedLanguage = persistedLanguage
+                selectedLanguage = persistedLanguage,
+                snapshot = state.snapshot?.let { relocalizeSnapshot(it, strings) },
+                inspectedPhoto = state.inspectedPhoto?.relocalize(strings),
+                scanProgress = state.scanProgress?.let { relocalizeScanProgress(it, strings) },
+                statusBannerMessage = activeBannerBuilder?.invoke(strings) ?: state.statusBannerMessage
             )
         }
     }
 
     private fun refreshPushRecordsOnly() {
+        val strings = activeStrings()
         _uiState.update { state ->
             state.copy(
-                pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds()),
+                pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds(), strings),
                 autoSilenceScareware = pushAuditStore.isAutoSilenceScarewareEnabled()
             )
         }
@@ -220,7 +282,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 activeSection = section,
                 selectedCategoryFilter = null,
                 searchQuery = "",
-                statusBannerMessage = null
+                statusBannerMessage = clearBanner()
             )
         }
     }
@@ -231,21 +293,21 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 activeSection = AppSection.VAULT,
                 activeVaultSubTab = VaultSubTab.TRASH,
                 searchQuery = "",
-                statusBannerMessage = null
+                statusBannerMessage = clearBanner()
             )
         }
     }
 
     fun selectShieldSubTab(subTab: ShieldSubTab) {
-        _uiState.update { it.copy(activeShieldSubTab = subTab, statusBannerMessage = null) }
+        _uiState.update { it.copy(activeShieldSubTab = subTab, statusBannerMessage = clearBanner()) }
     }
 
     fun selectSpaceLensSubTab(subTab: SpaceLensSubTab) {
-        _uiState.update { it.copy(activeSpaceLensSubTab = subTab, statusBannerMessage = null) }
+        _uiState.update { it.copy(activeSpaceLensSubTab = subTab, statusBannerMessage = clearBanner()) }
     }
 
     fun selectVaultSubTab(subTab: VaultSubTab) {
-        _uiState.update { it.copy(activeVaultSubTab = subTab, searchQuery = "", statusBannerMessage = null) }
+        _uiState.update { it.copy(activeVaultSubTab = subTab, searchQuery = "", statusBannerMessage = clearBanner()) }
     }
 
     fun selectAppsFilter(filter: AppsFilterMode) {
@@ -268,11 +330,11 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         if (topPackages.isEmpty()) return
 
         if (state.isDemoMode) {
-            _uiState.update {
-                it.copy(
-                    statusBannerMessage = "Demo Mode: Simulated opt-in Clear Cache sweep across ${topPackages.size} apps (CacheLabelSafetyGuard verified)."
-                )
+            val count = topPackages.size
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_demo_cache_sweep_format, "banner_demo_cache_sweep_format", count)
             }
+            _uiState.update { it.copy(statusBannerMessage = msg) }
             return
         }
 
@@ -282,19 +344,30 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
     fun stopExperimentalCacheSweep() {
         CacheAutomationCoordinator.cancelSession()
-        _uiState.update { it.copy(statusBannerMessage = "Stopped opt-in cache clearing session.") }
+        val msg = buildBanner { s ->
+            s.get(R.string.banner_stopped_cache_sweep, "banner_stopped_cache_sweep")
+        }
+        _uiState.update { it.copy(statusBannerMessage = msg) }
     }
 
     fun updatePreviewSchedule(cadence: ScanScheduleCadence, threshold: LowStorageThreshold) {
         val ctx = getApplication<Application>()
         if (_uiState.value.isDemoMode) {
+            val msg = buildBanner { s ->
+                s.get(
+                    R.string.banner_schedule_demo_format,
+                    "banner_schedule_demo_format",
+                    s.cadenceLabel(cadence),
+                    s.thresholdLabel(threshold)
+                )
+            }
             _uiState.update {
                 it.copy(
                     scheduleConfig = it.scheduleConfig.copy(
                         cadence = cadence,
                         lowStorageThreshold = threshold
                     ),
-                    statusBannerMessage = "Scheduled read-only preview scan: ${cadence.label} (alert < ${threshold.label} free)."
+                    statusBannerMessage = msg
                 )
             }
             return
@@ -303,14 +376,22 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         val updated = scheduleStore.updatePreferences(cadence, threshold)
         runCatching { ScanSchedulerJobService.syncSchedule(ctx, cadence) }
         ClearMyAppWidgetProvider.updateAllWidgets(ctx)
+        val msg = buildBanner { s ->
+            if (cadence == ScanScheduleCadence.OFF) {
+                s.get(R.string.banner_schedule_off, "banner_schedule_off")
+            } else {
+                s.get(
+                    R.string.banner_schedule_on_format,
+                    "banner_schedule_on_format",
+                    s.cadenceLabel(cadence),
+                    s.thresholdLabel(threshold)
+                )
+            }
+        }
         _uiState.update {
             it.copy(
                 scheduleConfig = updated,
-                statusBannerMessage = if (cadence == ScanScheduleCadence.OFF) {
-                    "Scheduled preview scans turned off."
-                } else {
-                    "Scheduled ${cadence.label.lowercase()} read-only preview scans (low-storage alert < ${threshold.label})."
-                }
+                statusBannerMessage = msg
             )
         }
     }
@@ -337,17 +418,55 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     fun setLanguage(language: AppLanguage) {
         val ctx = getApplication<Application>()
         localeStore.write(language)
-        _uiState.update {
-            it.copy(
+        val strings = activeStrings(language)
+
+        val isDemo = _uiState.value.isDemoMode
+        if (isDemo) {
+            for (i in demoQuarantine.indices) {
+                demoQuarantine[i] = demoQuarantine[i].relocalize(strings)
+            }
+            for (i in demoPushRecords.indices) {
+                demoPushRecords[i] = demoPushRecords[i].relocalize(strings)
+            }
+            for (i in demoHistorySessions.indices) {
+                demoHistorySessions[i] = demoHistorySessions[i].relocalize(strings)
+            }
+        }
+
+        val updatedQuarantine = if (isDemo) {
+            demoQuarantine.toList()
+        } else {
+            quarantineManager.listEntries(strings)
+        }
+        val updatedPushRecords = if (isDemo) {
+            demoPushRecords.toList()
+        } else {
+            pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds(), strings)
+        }
+        val updatedHistory = if (isDemo) {
+            demoHistorySessions.toList()
+        } else {
+            historyStore.listSessions(strings)
+        }
+
+        _uiState.update { cur ->
+            cur.copy(
                 selectedLanguage = language,
-                showLanguageDialog = false
+                showLanguageDialog = false,
+                snapshot = cur.snapshot?.let { relocalizeSnapshot(it, strings) },
+                quarantineEntries = updatedQuarantine,
+                pushAuditRecords = updatedPushRecords,
+                cleanupHistorySessions = updatedHistory,
+                inspectedPhoto = cur.inspectedPhoto?.relocalize(strings),
+                scanProgress = cur.scanProgress?.let { relocalizeScanProgress(it, strings) },
+                statusBannerMessage = activeBannerBuilder?.invoke(strings)
             )
         }
         ClearMyAppWidgetProvider.updateAllWidgets(ctx)
     }
 
     fun dismissBannerMessage() {
-        _uiState.update { it.copy(statusBannerMessage = null) }
+        _uiState.update { it.copy(statusBannerMessage = clearBanner()) }
     }
 
     fun navigateSpaceLens(path: String) {
@@ -358,19 +477,30 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         if (!_uiState.value.isDemoMode) {
             pushAuditStore.setAutoSilenceScarewareEnabled(enabled)
         }
+        val msg = buildBanner { s ->
+            if (enabled) {
+                s.get(R.string.banner_auto_silence_on, "banner_auto_silence_on")
+            } else {
+                s.get(R.string.banner_auto_silence_off, "banner_auto_silence_off")
+            }
+        }
         _uiState.update {
             it.copy(
                 autoSilenceScareware = enabled,
-                statusBannerMessage = if (enabled) {
-                    "Scareware Auto-Silence armed — critical scam pushes will be cancelled instantly."
-                } else {
-                    "Scareware Auto-Silence paused — browser pushes will still be logged."
-                }
+                statusBannerMessage = msg
             )
         }
     }
 
     fun togglePushSiteMute(record: PushSiteAuditRecord, muted: Boolean) {
+        val domain = record.domain
+        val msg = buildBanner { s ->
+            if (muted) {
+                s.get(R.string.banner_site_muted_format, "banner_site_muted_format", domain)
+            } else {
+                s.get(R.string.banner_site_unmuted_format, "banner_site_unmuted_format", domain)
+            }
+        }
         if (_uiState.value.isDemoMode) {
             val idx = demoPushRecords.indexOfFirst { it.id == record.id }
             if (idx >= 0) {
@@ -379,26 +509,27 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update {
                 it.copy(
                     pushAuditRecords = demoPushRecords.toList(),
-                    statusBannerMessage = if (muted) {
-                        "Auto-muting all future pushes from ${record.domain}."
-                    } else {
-                        "Unmuted ${record.domain}."
-                    }
+                    statusBannerMessage = msg
                 )
             }
         } else {
             pushAuditStore.setSiteAutoMuted(record.id, muted)
             refreshPushRecordsOnly()
+            _uiState.update { it.copy(statusBannerMessage = msg) }
         }
     }
 
     fun invokeNativeUnsubscribe(record: PushSiteAuditRecord) {
+        val domain = record.domain
         if (_uiState.value.isDemoMode) {
             demoPushRecords.removeAll { it.id == record.id }
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_unsub_demo_format, "banner_unsub_demo_format", domain)
+            }
             _uiState.update {
                 it.copy(
                     pushAuditRecords = demoPushRecords.toList(),
-                    statusBannerMessage = "Invoked native browser Unsubscribe for ${record.domain}."
+                    statusBannerMessage = msg
                 )
             }
             return
@@ -408,21 +539,24 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         if (triggered) {
             pushAuditStore.setSiteAutoMuted(record.id, true)
             refreshPushRecordsOnly()
-            _uiState.update {
-                it.copy(statusBannerMessage = "Sent native browser Unsubscribe intent for ${record.domain}.")
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_unsub_sent_format, "banner_unsub_sent_format", domain)
             }
+            _uiState.update { it.copy(statusBannerMessage = msg) }
         } else {
-            _uiState.update {
-                it.copy(statusBannerMessage = "Cached Unsubscribe expired — tap Kill Channel to block ${record.domain} permanently.")
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_unsub_expired_format, "banner_unsub_expired_format", domain)
             }
+            _uiState.update { it.copy(statusBannerMessage = msg) }
         }
     }
 
     fun inspectSelectedPhoto(uri: Uri) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
+            val strings = activeStrings()
             val outcome = withContext(Dispatchers.IO) {
-                AndroidPlatformAdapters.inspectImageUriMetadata(ctx, uri)
+                AndroidPlatformAdapters.inspectImageUriMetadata(ctx, uri, strings)
             }
             outcome.fold(
                 onSuccess = { (name, inspection) ->
@@ -431,43 +565,61 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                             inspectedPhoto = InspectedPhotoState(
                                 sourceUri = uri,
                                 displayName = name,
-                                inspection = inspection
+                                inspection = inspection,
+                                localizedDetectedFields = inspection.detectedFields.map { f ->
+                                    strings.localizeExifField(f)
+                                }
                             )
                         )
                     }
                 },
                 onFailure = { err ->
-                    _uiState.update {
-                        it.copy(statusBannerMessage = "Could not inspect photo: ${err.message}")
+                    val detail = err.message.orEmpty()
+                    val msg = buildBanner { s ->
+                        s.get(R.string.banner_inspect_photo_failed_format, "banner_inspect_photo_failed_format", detail)
                     }
+                    _uiState.update { it.copy(statusBannerMessage = msg) }
                 }
             )
         }
     }
 
     fun simulateDemoPhotoScrub() {
+        val strings = activeStrings()
+        val rawFields = listOf(
+            "GPS Coordinates",
+            "Device Make & Model",
+            "Camera Serial / Lens Info",
+            "Capture Timestamp",
+            "XMP Container Metadata"
+        )
+        val metadataBytes = 38_420
+        val inspection = PrivacyScrubber.MetadataInspection(
+            format = PrivacyScrubber.ImageContainerFormat.JPEG,
+            hasExif = true,
+            hasGps = true,
+            hasXmpOrIptc = true,
+            metadataBytes = metadataBytes,
+            detectedFields = rawFields
+        )
+        val msg = buildBanner { s ->
+            s.get(R.string.banner_demo_exif_scrub, "banner_demo_exif_scrub")
+        }
         _uiState.update {
             it.copy(
                 inspectedPhoto = InspectedPhotoState(
                     sourceUri = null,
                     displayName = "PXL_20261108_HomeLocation.jpg",
-                    inspection = PrivacyScrubber.MetadataInspection(
-                        format = PrivacyScrubber.ImageContainerFormat.JPEG,
-                        hasExif = true,
-                        hasGps = true,
-                        hasXmpOrIptc = true,
-                        metadataBytes = 38_420,
-                        detectedFields = listOf(
-                            "GPS Coordinates",
-                            "Device Make & Model",
-                            "Camera Serial / Lens Info",
-                            "Capture Timestamp",
-                            "XMP Container Metadata"
-                        )
+                    inspection = inspection,
+                    localizedDetectedFields = rawFields.map { f -> strings.localizeExifField(f) },
+                    lastActionSummary = strings.get(
+                        R.string.exif_summary_demo_ready_format,
+                        "exif_summary_demo_ready_format",
+                        ByteFormatter.format(metadataBytes.toLong())
                     ),
-                    lastActionSummary = "Stripped 37.5 KB of EXIF/GPS metadata — clean lossless copy ready."
+                    isDemoSample = true
                 ),
-                statusBannerMessage = "Demo EXIF Scrub: Removed GPS coordinates & camera serial losslessly."
+                statusBannerMessage = msg
             )
         }
     }
@@ -481,23 +633,37 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch {
             val ctx = getApplication<Application>()
+            val strings = activeStrings()
             val outcome = withContext(Dispatchers.IO) {
-                AndroidPlatformAdapters.scrubImageUriToShareIntent(ctx, uri)
+                AndroidPlatformAdapters.scrubImageUriToShareOutcome(ctx, uri, strings)
             }
             outcome.fold(
-                onSuccess = { (chooser, summary) ->
-                    _uiState.update {
-                        it.copy(
-                            inspectedPhoto = current.copy(lastActionSummary = summary),
-                            statusBannerMessage = summary
+                onSuccess = { res ->
+                    val msg = buildBanner { s ->
+                        AndroidPlatformAdapters.formatExifScrubSummary(
+                            strippedByteCount = res.strippedByteCount,
+                            rawStrippedFields = res.rawStrippedFields,
+                            strings = s
                         )
                     }
-                    onChooserReady(chooser)
+                    _uiState.update {
+                        it.copy(
+                            inspectedPhoto = current.copy(
+                                lastActionSummary = res.summary,
+                                lastStrippedBytes = res.strippedByteCount,
+                                lastRawStrippedFields = res.rawStrippedFields
+                            ).relocalize(activeStrings()),
+                            statusBannerMessage = msg
+                        )
+                    }
+                    onChooserReady(res.chooserIntent)
                 },
                 onFailure = { err ->
-                    _uiState.update {
-                        it.copy(statusBannerMessage = "Metadata scrub failed: ${err.message}")
+                    val detail = err.message.orEmpty()
+                    val msg = buildBanner { s ->
+                        s.get(R.string.banner_exif_scrub_failed_format, "banner_exif_scrub_failed_format", detail)
                     }
+                    _uiState.update { it.copy(statusBannerMessage = msg) }
                 }
             )
         }
@@ -506,49 +672,79 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     fun squeezeSelectedPhoto(uri: Uri) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
+            val strings = activeStrings()
             val res = withContext(Dispatchers.IO) {
-                AndroidPlatformAdapters.squeezePhotoFromUri(ctx, uri, quarantineManager, preferWebp = true)
+                AndroidPlatformAdapters.squeezePhotoFromUri(
+                    context = ctx,
+                    sourceUri = uri,
+                    quarantineManager = quarantineManager,
+                    preferWebp = true,
+                    strings = strings
+                )
             }
             res.fold(
                 onSuccess = { sq ->
+                    val name = sq.outputFile.name
+                    val beforeTxt = ByteFormatter.format(sq.beforeBytes)
+                    val afterTxt = ByteFormatter.format(sq.afterBytes)
+                    val pct = sq.savedPercent
+                    val msg = buildBanner { s ->
+                        s.get(
+                            R.string.banner_squeezed_photo_format,
+                            "banner_squeezed_photo_format",
+                            name,
+                            beforeTxt,
+                            afterTxt,
+                            pct
+                        )
+                    }
                     _uiState.update { cur ->
                         cur.copy(
                             lastSqueezeSummary = MediaSqueezeUiSummary(
-                                fileName = sq.outputFile.name,
+                                fileName = name,
                                 beforeBytes = sq.beforeBytes,
                                 afterBytes = sq.afterBytes,
-                                savedPercent = sq.savedPercent,
+                                savedPercent = pct,
                                 quarantineId = sq.quarantineEntryId
                             ),
-                            quarantineEntries = quarantineManager.listEntries(),
-                            statusBannerMessage = "Squeezed ${sq.outputFile.name}: ${ByteFormatter.format(sq.beforeBytes)} → ${ByteFormatter.format(sq.afterBytes)} (-${sq.savedPercent}%, original saved in Trash)."
+                            quarantineEntries = quarantineManager.listEntries(activeStrings()),
+                            statusBannerMessage = msg
                         )
                     }
                 },
                 onFailure = { err ->
-                    _uiState.update {
-                        it.copy(statusBannerMessage = "Media Squeezer: ${err.message}")
+                    val detail = err.message.orEmpty()
+                    val msg = buildBanner { s ->
+                        s.get(R.string.banner_squeezer_error_format, "banner_squeezer_error_format", detail)
                     }
+                    _uiState.update { it.copy(statusBannerMessage = msg) }
                 }
             )
         }
     }
 
     fun simulateDemoPhotoSqueeze() {
+        val strings = activeStrings()
         val before = 12_800_000L
         val after = 2_180_000L
+        val origName = "PXL_20261110_Panorama_48MP.jpg"
         val qId = "demo-squeeze-${UUID.randomUUID().toString().take(6)}"
         val qEntry = QuarantineEntry(
             id = qId,
-            quarantinedFileName = "${qId}_PXL_20261110_Panorama_48MP.jpg",
-            originalPath = "/storage/emulated/0/DCIM/Camera/PXL_20261110_Panorama_48MP.jpg",
-            title = "PXL_20261110_Panorama_48MP.jpg (Pre-Squeeze Original)",
-            categoryName = "Media Squeezer Original",
+            quarantinedFileName = "${qId}_$origName",
+            originalPath = "/storage/emulated/0/DCIM/Camera/$origName",
+            title = strings.get(R.string.squeezer_original_title_format, "squeezer_original_title_format", origName),
+            categoryName = strings.get(R.string.quarantine_cat_squeezer_original, "quarantine_cat_squeezer_original"),
             sizeBytes = before,
             quarantinedAtEpochMs = System.currentTimeMillis(),
-            isDirectory = false
+            isDirectory = false,
+            categoryKey = "SQUEEZER_ORIGINAL",
+            squeezeOriginalFileName = origName
         )
         demoQuarantine.add(0, qEntry)
+        val msg = buildBanner { s ->
+            s.get(R.string.banner_demo_squeezed, "banner_demo_squeezed")
+        }
         _uiState.update {
             it.copy(
                 lastSqueezeSummary = MediaSqueezeUiSummary(
@@ -559,7 +755,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     quarantineId = qId
                 ),
                 quarantineEntries = demoQuarantine.toList(),
-                statusBannerMessage = "Squeezed 48 MP Panorama: 12.2 MB → 2.1 MB (-83%) · Original backed up to Trash."
+                statusBannerMessage = msg
             )
         }
     }
@@ -569,30 +765,44 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         if (_uiState.value.isDemoMode) {
             val sample = "https://example.org/deals/phone-case?id=482&utm_source=newsletter&utm_campaign=fall_promo&fbclid=IwAR9x812abc&igshid=MzRlODBi#specs"
             val res = ClipboardSanitizer.sanitizeText(sample)
+            val stripped = res.removedParameters.joinToString(", ")
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_clipboard_sanitized_format, "banner_clipboard_sanitized_format", stripped)
+            }
             _uiState.update {
                 it.copy(
                     clipboardPreviewResult = res,
-                    statusBannerMessage = "Sanitized link — stripped ${res.removedParameters.joinToString(", ")}."
+                    statusBannerMessage = msg
                 )
             }
             return
         }
 
-        val res = AndroidPlatformAdapters.sanitizeClipboard(ctx)
+        val res = AndroidPlatformAdapters.sanitizeClipboard(ctx, activeStrings())
         if (res == null) {
-            _uiState.update { it.copy(statusBannerMessage = "Clipboard is currently empty.") }
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_clipboard_empty, "banner_clipboard_empty")
+            }
+            _uiState.update { it.copy(statusBannerMessage = msg) }
         } else if (!res.wasModified) {
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_clipboard_already_clean, "banner_clipboard_already_clean")
+            }
             _uiState.update {
                 it.copy(
                     clipboardPreviewResult = res,
-                    statusBannerMessage = "Clipboard link is already clean — zero tracking parameters found."
+                    statusBannerMessage = msg
                 )
             }
         } else {
+            val stripped = res.removedParameters.joinToString(", ")
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_clipboard_sanitized_format, "banner_clipboard_sanitized_format", stripped)
+            }
             _uiState.update {
                 it.copy(
                     clipboardPreviewResult = res,
-                    statusBannerMessage = "Cleaned clipboard URL — stripped ${res.removedParameters.joinToString(", ")}."
+                    statusBannerMessage = msg
                 )
             }
         }
@@ -606,26 +816,39 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     fun wipeSystemClipboard() {
         val ctx = getApplication<Application>()
         val ok = if (_uiState.value.isDemoMode) true else AndroidPlatformAdapters.wipeClipboard(ctx)
+        val msg = buildBanner { s ->
+            if (ok) {
+                s.get(R.string.banner_clipboard_wiped, "banner_clipboard_wiped")
+            } else {
+                s.get(R.string.banner_clipboard_unavailable, "banner_clipboard_unavailable")
+            }
+        }
         _uiState.update {
             it.copy(
                 clipboardPreviewResult = null,
-                statusBannerMessage = if (ok) "Clipboard wiped clean." else "Unable to access clipboard."
+                statusBannerMessage = msg
             )
         }
     }
 
     fun exportCleanupHistoryLog(onChooserReady: (Intent) -> Unit) {
         val ctx = getApplication<Application>()
+        val strings = activeStrings()
         val state = _uiState.value
         val activeIds = state.quarantineEntries.map { it.id }.toSet()
         val textLog = historyStore.formatPlainTextLog(
             sessions = state.cleanupHistorySessions,
-            activeQuarantineIds = activeIds
+            activeQuarantineIds = activeIds,
+            strings = strings
         )
-        AndroidPlatformAdapters.exportCleanupLogShareIntent(ctx, textLog).fold(
+        AndroidPlatformAdapters.exportCleanupLogShareIntent(ctx, textLog, strings).fold(
             onSuccess = { chooser -> onChooserReady(chooser) },
             onFailure = { err ->
-                _uiState.update { it.copy(statusBannerMessage = "Export failed: ${err.message}") }
+                val detail = err.message.orEmpty()
+                val msg = buildBanner { s ->
+                    s.get(R.string.banner_export_failed_format, "banner_export_failed_format", detail)
+                }
+                _uiState.update { it.copy(statusBannerMessage = msg) }
             }
         )
     }
@@ -635,17 +858,29 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         val activeMap = state.quarantineEntries.associateBy { it.id }
         val restorableEntries = session.items.mapNotNull { activeMap[it.quarantineId] }
         if (restorableEntries.isEmpty()) {
-            _uiState.update { it.copy(statusBannerMessage = "Items from this session were already restored or emptied.") }
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_session_already_restored, "banner_session_already_restored")
+            }
+            _uiState.update { it.copy(statusBannerMessage = msg) }
             return
         }
 
         if (state.isDemoMode) {
             val restoreIds = restorableEntries.map { it.id }.toSet()
             demoQuarantine.removeAll { it.id in restoreIds }
+            val count = restorableEntries.size
+            val msg = buildBanner { s ->
+                s.get(
+                    R.string.banner_session_restored_format,
+                    "banner_session_restored_format",
+                    count,
+                    s.localizePersistedSectionTitle(session.sectionTitle, session.sectionKey)
+                )
+            }
             _uiState.update {
                 it.copy(
                     quarantineEntries = demoQuarantine.toList(),
-                    statusBannerMessage = "Restored ${restorableEntries.size} items from ${session.sectionTitle} session."
+                    statusBannerMessage = msg
                 )
             }
             return
@@ -660,28 +895,40 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             }
+            val msg = buildBanner { s ->
+                s.get(
+                    R.string.banner_session_restored_format,
+                    "banner_session_restored_format",
+                    restoredCount,
+                    s.localizePersistedSectionTitle(session.sectionTitle, session.sectionKey)
+                )
+            }
             _uiState.update {
                 it.copy(
-                    quarantineEntries = quarantineManager.listEntries(),
-                    statusBannerMessage = "Restored $restoredCount items from ${session.sectionTitle} session."
+                    quarantineEntries = quarantineManager.listEntries(activeStrings()),
+                    statusBannerMessage = msg
                 )
             }
         }
     }
 
     fun setDemoMode(enabled: Boolean) {
+        val strings = activeStrings()
         if (enabled) {
             demoQuarantine.clear()
-            demoQuarantine.addAll(DemoRepository.initialQuarantineEntries())
+            demoQuarantine.addAll(DemoRepository.initialQuarantineEntries(strings = strings))
             demoPushRecords.clear()
-            demoPushRecords.addAll(DemoRepository.initialPushAuditRecords())
+            demoPushRecords.addAll(DemoRepository.initialPushAuditRecords(strings = strings))
             demoHistorySessions.clear()
-            demoHistorySessions.addAll(DemoRepository.initialCleanupHistorySessions())
-            val demoSnap = DemoRepository.buildSnapshot()
+            demoHistorySessions.addAll(DemoRepository.initialCleanupHistorySessions(strings = strings))
+            val demoSnap = DemoRepository.buildSnapshot(strings = strings)
             val defaults = demoSnap.allCleanupItems
                 .filter { it.checkedByDefault }
                 .map { it.id }
                 .toSet()
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_demo_mode_active, "banner_demo_mode_active")
+            }
             _uiState.update { state ->
                 state.copy(
                     isDemoMode = true,
@@ -703,10 +950,13 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     cleanupHistorySessions = demoHistorySessions.toList(),
                     spaceLensCurrentPath = demoSnap.spaceRoot.path,
                     quarantineEntries = demoQuarantine.toList(),
-                    statusBannerMessage = "Demo Mode active — synthetic storage, shield, trends & history loaded."
+                    statusBannerMessage = msg
                 )
             }
         } else {
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_live_mode_active, "banner_live_mode_active")
+            }
             _uiState.update { state ->
                 state.copy(
                     isDemoMode = false,
@@ -716,10 +966,10 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     lastSqueezeSummary = null,
                     clipboardPreviewResult = null,
                     scheduleConfig = scheduleStore.read(),
-                    quarantineEntries = quarantineManager.listEntries(),
-                    cleanupHistorySessions = historyStore.listSessions(),
-                    pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds()),
-                    statusBannerMessage = "Switched to live device mode."
+                    quarantineEntries = quarantineManager.listEntries(strings),
+                    cleanupHistorySessions = historyStore.listSessions(strings),
+                    pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds(), strings),
+                    statusBannerMessage = msg
                 )
             }
             refreshPermissionsAndStores()
@@ -734,18 +984,22 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
         if (_uiState.value.isDemoMode) {
             viewModelScope.launch {
-                val stages = listOf(
-                    ScanProgress("Smart Care · Sweeping APKs, corpses & .trashed orphans", "Download/", 0.22f),
-                    ScanProgress("Shield · Auditing WebAPKs & overlay adware", "PackageManager", 0.48f),
-                    ScanProgress("Declutter · SHA-256, 64-bit dHash & chat media", "DCIM & Android/media", 0.76f),
-                    ScanProgress("Space Lens · Explaining \"Other\" & folder trends", "/storage/emulated/0", 0.94f)
+                val stageSpecs = listOf(
+                    Triple("scan_stage_demo_care", "Download/", 0.22f),
+                    Triple("scan_stage_demo_shield", "PackageManager", 0.48f),
+                    Triple("scan_stage_demo_declutter", "DCIM & Android/media", 0.76f),
+                    Triple("scan_stage_demo_lens", "/storage/emulated/0", 0.94f)
                 )
-                _uiState.update { it.copy(isScanning = true, statusBannerMessage = null) }
-                for (stage in stages) {
-                    _uiState.update { it.copy(scanProgress = stage) }
+                _uiState.update { it.copy(isScanning = true, statusBannerMessage = clearBanner()) }
+                for ((key, path, frac) in stageSpecs) {
+                    val s = activeStrings()
+                    _uiState.update {
+                        it.copy(scanProgress = buildStageProgress(key, path, frac, s))
+                    }
                     delay(150L)
                 }
-                val snap = DemoRepository.buildSnapshot()
+                val s = activeStrings()
+                val snap = DemoRepository.buildSnapshot(strings = s)
                 val defaults = snap.allCleanupItems.filter { it.checkedByDefault }.map { it.id }.toSet()
                 _uiState.update { state ->
                     state.copy(
@@ -754,7 +1008,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                         snapshot = snap,
                         checkedItemIds = defaults,
                         spaceLensCurrentPath = snap.spaceRoot.path,
-                        quarantineEntries = demoQuarantine.toList()
+                        quarantineEntries = demoQuarantine.map { q -> q.relocalize(s) }
                     )
                 }
             }
@@ -765,45 +1019,52 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
             _uiState.update {
                 it.copy(
                     isScanning = true,
-                    scanProgress = ScanProgress("Preparing offline scanners", "/storage/emulated/0", 0.08f),
-                    statusBannerMessage = null
+                    scanProgress = buildStageProgress("scan_stage_preparing", "/storage/emulated/0", 0.08f, activeStrings()),
+                    statusBannerMessage = clearBanner()
                 )
             }
 
             val snapshot = withContext(Dispatchers.IO) {
                 val ctx = getApplication<Application>()
+                val strings = activeStrings()
                 val root = AndroidPlatformAdapters.sharedStorageRoot()
                 val apkReader = AndroidPlatformAdapters.apkMetadataReader(ctx)
                 val pkgProvider = AndroidPlatformAdapters.installedPackagesProvider(ctx)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Smart Care · APKs, logs & empty folders", root.absolutePath, 0.18f))
+                    it.copy(scanProgress = buildStageProgress("scan_stage_smart_care", root.absolutePath, 0.18f, activeStrings()))
                 }
-                val smartScanner = SmartCareScanner(apkReader, pkgProvider, exclusionStore)
+                val smartScanner = SmartCareScanner(apkReader, pkgProvider, exclusionStore, strings)
                 val baseSmartItems = smartScanner.scan(root)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("CorpseFinder & MediaStore Bug Detector", "Android/media", 0.38f))
+                    it.copy(scanProgress = buildStageProgress("scan_stage_corpse_bugs", "Android/media", 0.38f, activeStrings()))
                 }
-                val corpseItems = CorpseScanner(pkgProvider, exclusionStore).scan(root)
-                val explainer = SystemStorageExplainer()
+                val corpseItems = CorpseScanner(pkgProvider, exclusionStore, strings).scan(root)
+                val explainer = SystemStorageExplainer(strings = strings)
                 val (bugFindings, trashedOrphanItems) = explainer.detectKnownStorageBugs(root)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Shield · Auditing WebAPKs & pop-up adware", "PackageManager", 0.56f))
+                    it.copy(scanProgress = buildStageProgress("scan_stage_shield", "PackageManager", 0.56f, activeStrings()))
                 }
-                val webApks = AndroidPlatformAdapters.scanInstalledWebApks(ctx)
-                val (adwareSuspects, popupTimeline) = AndroidPlatformAdapters.scanAdwareAndPopupTimeline(ctx)
+                val webApks = AndroidPlatformAdapters.scanInstalledWebApks(ctx, strings)
+                val (adwareSuspects, popupTimeline) = AndroidPlatformAdapters.scanAdwareAndPopupTimeline(
+                    context = ctx,
+                    strings = strings
+                )
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Declutter · SHA-256, dHash bursts & messaging", "DCIM & Media", 0.76f))
+                    it.copy(scanProgress = buildStageProgress("scan_stage_declutter", "DCIM & Media", 0.76f, activeStrings()))
                 }
-                val declutterItems = MediaDeclutterScanner(exclusionStore = exclusionStore).scan(root)
+                val declutterItems = MediaDeclutterScanner(
+                    exclusionStore = exclusionStore,
+                    strings = strings
+                ).scan(root)
 
                 _uiState.update {
-                    it.copy(scanProgress = ScanProgress("Space Lens, Apps & Storage Trends", root.absolutePath, 0.92f))
+                    it.copy(scanProgress = buildStageProgress("scan_stage_space_lens", root.absolutePath, 0.92f, activeStrings()))
                 }
-                val spaceTree = SpaceLensScanner().scan(root, "Internal Storage")
+                val spaceTree = SpaceLensScanner(strings = strings).scan(root)
                 val apps = AppManagerScanner(pkgProvider).scan(root)
                 val overview = AndroidPlatformAdapters.readStorageOverview(root)
                 val trendReport = trendStore.recordAndComputeTrend(overview.usedBytes, spaceTree)
@@ -831,20 +1092,24 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 )
                 ClearMyAppWidgetProvider.updateAllWidgets(ctx)
 
-                ScanSnapshot(
-                    smartCareItems = mergedSmart,
-                    declutterItems = declutterItems,
-                    spaceRoot = spaceTree,
-                    installedApps = apps,
-                    webApks = webApks,
-                    adwareSuspects = adwareSuspects,
-                    recentPopupTimeline = popupTimeline,
-                    systemBuckets = systemBuckets,
-                    storageBugs = bugFindings,
-                    storageTrend = trendReport,
-                    storageOverview = overview,
-                    scannedAtEpochMs = System.currentTimeMillis(),
-                    isDemoMode = false
+                val latestStrings = activeStrings()
+                relocalizeSnapshot(
+                    ScanSnapshot(
+                        smartCareItems = mergedSmart,
+                        declutterItems = declutterItems,
+                        spaceRoot = spaceTree,
+                        installedApps = apps,
+                        webApks = webApks,
+                        adwareSuspects = adwareSuspects,
+                        recentPopupTimeline = popupTimeline,
+                        systemBuckets = systemBuckets,
+                        storageBugs = bugFindings,
+                        storageTrend = trendReport,
+                        storageOverview = overview,
+                        scannedAtEpochMs = System.currentTimeMillis(),
+                        isDemoMode = false
+                    ),
+                    latestStrings
                 )
             }
 
@@ -853,6 +1118,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 .map { it.id }
                 .toSet()
 
+            val currentStrings = activeStrings()
             _uiState.update { state ->
                 state.copy(
                     isScanning = false,
@@ -861,9 +1127,9 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     checkedItemIds = defaultChecked,
                     scheduleConfig = scheduleStore.read(),
                     spaceLensCurrentPath = snapshot.spaceRoot.path,
-                    quarantineEntries = quarantineManager.listEntries(),
-                    cleanupHistorySessions = historyStore.listSessions(),
-                    pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds())
+                    quarantineEntries = quarantineManager.listEntries(currentStrings),
+                    cleanupHistorySessions = historyStore.listSessions(currentStrings),
+                    pushAuditRecords = pushAuditStore.listRecords(PushActionBridge.availableUnsubscribeIds(), currentStrings)
                 )
             }
         }
@@ -884,6 +1150,10 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
             exclusionStore.addPath(item.path)
             item.associatedPackage?.let { exclusionStore.addPackage(it) }
         }
+        val msg = buildBanner { s ->
+            val localizedTitle = item.relocalize(s).title
+            s.get(R.string.banner_excluded_item_format, "banner_excluded_item_format", localizedTitle)
+        }
         _uiState.update { state ->
             val snap = state.snapshot
             val updatedSnap = snap?.copy(
@@ -899,7 +1169,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     exclusionStore.excludedPackages()
                 },
-                statusBannerMessage = "Excluded ${item.title} from future scans."
+                statusBannerMessage = msg
             )
         }
     }
@@ -938,18 +1208,23 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
         if (candidates.isEmpty()) return
 
+        val strings = activeStrings()
+
         if (state.isDemoMode) {
             val now = System.currentTimeMillis()
             val addedEntries = candidates.map { item ->
+                val mediaCorpseLabel = (item.localizationSpec as? CleanupItemSpec.MediaCorpse)?.appLabel
                 QuarantineEntry(
                     id = "demo-q-${UUID.randomUUID().toString().take(8)}",
                     quarantinedFileName = item.title,
                     originalPath = item.path,
                     title = item.title,
-                    categoryName = item.category.title,
+                    categoryName = strings.categoryTitle(item.category),
                     sizeBytes = item.sizeBytes,
                     quarantinedAtEpochMs = now,
-                    isDirectory = item.isDirectory
+                    isDirectory = item.isDirectory,
+                    categoryKey = item.category.name,
+                    leftoverAppLabel = mediaCorpseLabel
                 )
             }
             demoQuarantine.addAll(0, addedEntries)
@@ -957,14 +1232,25 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
             val sessionRec = CleanupSessionRecord(
                 sessionId = "demo-sess-${UUID.randomUUID().toString().take(6)}",
                 timestampEpochMs = now,
-                sectionTitle = section.title,
+                sectionTitle = strings.sectionHistoryTitle(section),
                 totalBytes = freedBytes,
+                sectionKey = section.name,
                 items = addedEntries.map { qe ->
-                    CleanedHistoryItem(qe.id, qe.originalPath, qe.title, qe.sizeBytes)
+                    CleanedHistoryItem(qe.id, qe.originalPath, qe.title, qe.sizeBytes, qe.leftoverAppLabel)
                 }
             )
             demoHistorySessions.add(0, sessionRec)
             val removedIds = candidates.map { it.id }.toSet()
+            val count = candidates.size
+            val formattedBytes = ByteFormatter.format(freedBytes)
+            val msg = buildBanner { s ->
+                s.get(
+                    R.string.banner_moved_to_trash_history_format,
+                    "banner_moved_to_trash_history_format",
+                    count,
+                    formattedBytes
+                )
+            }
             _uiState.update { cur ->
                 cur.copy(
                     snapshot = snap.copy(
@@ -974,7 +1260,7 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     checkedItemIds = cur.checkedItemIds - removedIds,
                     quarantineEntries = demoQuarantine.toList(),
                     cleanupHistorySessions = demoHistorySessions.toList(),
-                    statusBannerMessage = "Moved ${candidates.size} items (${ByteFormatter.format(freedBytes)}) to Trash & recorded in History."
+                    statusBannerMessage = msg
                 )
             }
             return
@@ -985,8 +1271,9 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
             val historyItems = mutableListOf<CleanedHistoryItem>()
             var movedBytes = 0L
             withContext(Dispatchers.IO) {
+                val bgStrings = activeStrings()
                 for (item in candidates) {
-                    val result = quarantineManager.quarantine(item)
+                    val result = quarantineManager.quarantine(item, strings = bgStrings)
                     val entry = result.getOrNull()
                     if (entry != null) {
                         movedIds += item.id
@@ -1004,11 +1291,22 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                         CleanupSessionRecord(
                             sessionId = UUID.randomUUID().toString().take(10),
                             timestampEpochMs = System.currentTimeMillis(),
-                            sectionTitle = section.title,
+                            sectionTitle = bgStrings.sectionHistoryTitle(section),
                             totalBytes = movedBytes,
-                            items = historyItems
+                            items = historyItems,
+                            sectionKey = section.name
                         )
                     )
+                }
+            }
+            val currentStrings = activeStrings()
+            val count = movedIds.size
+            val formattedBytes = ByteFormatter.format(movedBytes)
+            val msg = buildBanner { s ->
+                if (count > 0) {
+                    s.get(R.string.banner_moved_to_trash_format, "banner_moved_to_trash_format", count, formattedBytes)
+                } else {
+                    s.get(R.string.banner_move_failed_permission, "banner_move_failed_permission")
                 }
             }
             _uiState.update { cur ->
@@ -1019,13 +1317,9 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                         declutterItems = currentSnap.declutterItems.filterNot { it.id in movedIds }
                     ),
                     checkedItemIds = cur.checkedItemIds - movedIds,
-                    quarantineEntries = quarantineManager.listEntries(),
-                    cleanupHistorySessions = historyStore.listSessions(),
-                    statusBannerMessage = if (movedIds.isNotEmpty()) {
-                        "Moved ${movedIds.size} items (${ByteFormatter.format(movedBytes)}) to Trash Quarantine."
-                    } else {
-                        "Could not move selected items — grant All Files Access in Settings."
-                    }
+                    quarantineEntries = quarantineManager.listEntries(currentStrings),
+                    cleanupHistorySessions = historyStore.listSessions(currentStrings),
+                    statusBannerMessage = msg
                 )
             }
         }
@@ -1034,10 +1328,19 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     fun restoreFromTrash(entry: QuarantineEntry) {
         if (_uiState.value.isDemoMode) {
             demoQuarantine.removeAll { it.id == entry.id }
+            val shortDest = ByteFormatter.shortenPath(entry.originalPath)
+            val msg = buildBanner { s ->
+                s.get(
+                    R.string.banner_restored_item_format,
+                    "banner_restored_item_format",
+                    entry.relocalize(s).title,
+                    shortDest
+                )
+            }
             _uiState.update { cur ->
                 cur.copy(
                     quarantineEntries = demoQuarantine.toList(),
-                    statusBannerMessage = "Restored ${entry.title} to ${ByteFormatter.shortenPath(entry.originalPath)}."
+                    statusBannerMessage = msg
                 )
             }
             return
@@ -1045,17 +1348,29 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             val res = withContext(Dispatchers.IO) { quarantineManager.restore(entry.id) }
+            val msg = buildBanner { s ->
+                res.fold(
+                    onSuccess = { restoredFile ->
+                        s.get(
+                            R.string.banner_restored_item_format,
+                            "banner_restored_item_format",
+                            entry.relocalize(s).title,
+                            ByteFormatter.shortenPath(restoredFile.absolutePath)
+                        )
+                    },
+                    onFailure = { err ->
+                        s.get(
+                            R.string.banner_restore_failed_format,
+                            "banner_restore_failed_format",
+                            err.message.orEmpty()
+                        )
+                    }
+                )
+            }
             _uiState.update { cur ->
                 cur.copy(
-                    quarantineEntries = quarantineManager.listEntries(),
-                    statusBannerMessage = res.fold(
-                        onSuccess = { restoredFile ->
-                            "Restored ${entry.title} to ${ByteFormatter.shortenPath(restoredFile.absolutePath)}."
-                        },
-                        onFailure = { err ->
-                            "Restore failed: ${err.message}"
-                        }
-                    )
+                    quarantineEntries = quarantineManager.listEntries(activeStrings()),
+                    statusBannerMessage = msg
                 )
             }
         }
@@ -1064,10 +1379,19 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     fun deleteQuarantineEntryPermanently(entry: QuarantineEntry) {
         if (_uiState.value.isDemoMode) {
             demoQuarantine.removeAll { it.id == entry.id }
+            val formattedBytes = ByteFormatter.format(entry.sizeBytes)
+            val msg = buildBanner { s ->
+                s.get(
+                    R.string.banner_deleted_item_size_format,
+                    "banner_deleted_item_size_format",
+                    entry.relocalize(s).title,
+                    formattedBytes
+                )
+            }
             _uiState.update { cur ->
                 cur.copy(
                     quarantineEntries = demoQuarantine.toList(),
-                    statusBannerMessage = "Permanently removed ${entry.title} (${ByteFormatter.format(entry.sizeBytes)})."
+                    statusBannerMessage = msg
                 )
             }
             return
@@ -1075,10 +1399,17 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             withContext(Dispatchers.IO) { quarantineManager.deletePermanently(entry.id) }
+            val msg = buildBanner { s ->
+                s.get(
+                    R.string.banner_deleted_item_format,
+                    "banner_deleted_item_format",
+                    entry.relocalize(s).title
+                )
+            }
             _uiState.update { cur ->
                 cur.copy(
-                    quarantineEntries = quarantineManager.listEntries(),
-                    statusBannerMessage = "Permanently deleted ${entry.title}."
+                    quarantineEntries = quarantineManager.listEntries(activeStrings()),
+                    statusBannerMessage = msg
                 )
             }
         }
@@ -1088,10 +1419,14 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
         if (_uiState.value.isDemoMode) {
             val freed = demoQuarantine.sumOf { it.sizeBytes }
             demoQuarantine.clear()
+            val formattedFreed = ByteFormatter.format(freed)
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_emptied_trash_format, "banner_emptied_trash_format", formattedFreed)
+            }
             _uiState.update { cur ->
                 cur.copy(
                     quarantineEntries = emptyList(),
-                    statusBannerMessage = "Emptied Trash Quarantine — ${ByteFormatter.format(freed)} permanently reclaimed."
+                    statusBannerMessage = msg
                 )
             }
             return
@@ -1099,12 +1434,93 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             val freed = withContext(Dispatchers.IO) { quarantineManager.emptyTrash() }
+            val formattedFreed = ByteFormatter.format(freed)
+            val msg = buildBanner { s ->
+                s.get(R.string.banner_emptied_trash_format, "banner_emptied_trash_format", formattedFreed)
+            }
             _uiState.update { cur ->
                 cur.copy(
-                    quarantineEntries = quarantineManager.listEntries(),
-                    statusBannerMessage = "Emptied Trash Quarantine — ${ByteFormatter.format(freed)} permanently reclaimed."
+                    quarantineEntries = quarantineManager.listEntries(activeStrings()),
+                    statusBannerMessage = msg
                 )
             }
+        }
+    }
+
+    companion object {
+        private fun buildStageProgress(
+            stageKey: String,
+            currentPath: String,
+            fraction: Float,
+            strings: AppStrings
+        ): ScanProgress {
+            return ScanProgress(
+                stageTitle = resolveStageTitle(stageKey, strings),
+                currentPath = currentPath,
+                fraction = fraction,
+                stageKey = stageKey
+            )
+        }
+
+        fun relocalizeScanProgress(progress: ScanProgress, strings: AppStrings): ScanProgress {
+            val key = progress.stageKey ?: return progress
+            return progress.copy(stageTitle = resolveStageTitle(key, strings))
+        }
+
+        private fun resolveStageTitle(stageKey: String, strings: AppStrings): String = when (stageKey) {
+            "scan_stage_preparing" -> strings.get(R.string.scan_stage_preparing, "scan_stage_preparing")
+            "scan_stage_smart_care" -> strings.get(R.string.scan_stage_smart_care, "scan_stage_smart_care")
+            "scan_stage_corpse_bugs" -> strings.get(R.string.scan_stage_corpse_bugs, "scan_stage_corpse_bugs")
+            "scan_stage_shield" -> strings.get(R.string.scan_stage_shield, "scan_stage_shield")
+            "scan_stage_declutter" -> strings.get(R.string.scan_stage_declutter, "scan_stage_declutter")
+            "scan_stage_space_lens" -> strings.get(R.string.scan_stage_space_lens, "scan_stage_space_lens")
+            "scan_stage_demo_care" -> strings.get(R.string.scan_stage_demo_care, "scan_stage_demo_care")
+            "scan_stage_demo_shield" -> strings.get(R.string.scan_stage_demo_shield, "scan_stage_demo_shield")
+            "scan_stage_demo_declutter" -> strings.get(R.string.scan_stage_demo_declutter, "scan_stage_demo_declutter")
+            "scan_stage_demo_lens" -> strings.get(R.string.scan_stage_demo_lens, "scan_stage_demo_lens")
+            else -> progressFallback(stageKey, strings)
+        }
+
+        private fun progressFallback(key: String, strings: AppStrings): String {
+            return strings.get(R.string.scanning_storage_default, "scanning_storage_default")
+        }
+
+        /**
+         * Re-localizes an entire [ScanSnapshot] in memory across any [AppStrings] language
+         * without requiring disk I/O or resetting user selection state.
+         */
+        fun relocalizeSnapshot(snapshot: ScanSnapshot, strings: AppStrings): ScanSnapshot {
+            val smart = snapshot.smartCareItems.map { it.relocalize(strings) }
+            val declutter = snapshot.declutterItems.map { it.relocalize(strings) }
+            val spaceRoot = snapshot.spaceRoot.relocalize(strings)
+            val webApks = snapshot.webApks.map { it.relocalize(strings) }
+            val suspects = snapshot.adwareSuspects.map { it.relocalize(strings) }
+            val timeline = snapshot.recentPopupTimeline.map { it.relocalize(strings) }
+            val bugs = snapshot.storageBugs.map { it.relocalize(strings) }
+
+            val previousBucketBytes = snapshot.systemBuckets.associateBy({ it.id }, { it.estimatedBytes })
+            val freshExplainerBuckets = SystemStorageExplainer(strings = strings).explainOtherAndSystem(
+                storageOverview = snapshot.storageOverview,
+                mappedSharedStorageBytes = spaceRoot.sizeBytes,
+                installedAppsApkBytes = snapshot.installedApps.sumOf { it.apkSizeBytes },
+                corpseBytes = previousBucketBytes["uninstalled-corpses"]
+                    ?: smart.filter { it.category == CleanupCategory.APP_CORPSES }.sumOf { it.sizeBytes },
+                messagingBytes = previousBucketBytes["messaging-databases"]
+                    ?: declutter.filter { it.category == CleanupCategory.MESSAGING_MEDIA }.sumOf { it.sizeBytes },
+                thumbnailAndTrashedBytes = previousBucketBytes["mediastore-indexes"]
+                    ?: smart.filter { it.category == CleanupCategory.EXPENDABLE_JUNK }.sumOf { it.sizeBytes }
+            )
+
+            return snapshot.copy(
+                smartCareItems = smart,
+                declutterItems = declutter,
+                spaceRoot = spaceRoot,
+                webApks = webApks,
+                adwareSuspects = suspects,
+                recentPopupTimeline = timeline,
+                systemBuckets = freshExplainerBuckets,
+                storageBugs = bugs
+            )
         }
     }
 }

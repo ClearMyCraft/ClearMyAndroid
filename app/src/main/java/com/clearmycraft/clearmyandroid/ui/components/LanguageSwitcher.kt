@@ -47,6 +47,11 @@ fun HeaderLanguageChip(
     modifier: Modifier = Modifier
 ) {
     val isExplicit = currentLanguage != AppLanguage.SYSTEM
+    val badgeLabel = if (isExplicit) {
+        currentLanguage.shortBadge
+    } else {
+        stringResource(R.string.language_badge_auto)
+    }
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
@@ -70,7 +75,7 @@ fun HeaderLanguageChip(
                 modifier = Modifier.size(14.dp)
             )
             Text(
-                text = currentLanguage.shortBadge,
+                text = badgeLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isExplicit) Color.White else TextSecondary,
                 fontWeight = FontWeight.SemiBold

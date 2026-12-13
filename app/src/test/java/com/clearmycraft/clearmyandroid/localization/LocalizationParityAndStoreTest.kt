@@ -1,7 +1,14 @@
 package com.clearmycraft.clearmyandroid.localization
 
+import com.clearmycraft.clearmyandroid.core.demo.DemoRepository
+import com.clearmycraft.clearmyandroid.core.model.ScanProgress
+import com.clearmycraft.clearmyandroid.core.privacy.PrivacyScrubber
+import com.clearmycraft.clearmyandroid.core.safety.CleanupHistoryStore
+import com.clearmycraft.clearmyandroid.ui.ClearMyViewModel
+import com.clearmycraft.clearmyandroid.ui.InspectedPhotoState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,8 +52,8 @@ class LocalizationParityAndStoreTest {
         val resDir = File(locateMainDir(), "res")
         val baseStrings = parseStringsMap(File(resDir, "values/strings.xml"))
         assertTrue(
-            "Expected comprehensive localized string table (> 100 keys), got ${baseStrings.size}",
-            baseStrings.size >= 100
+            "Expected comprehensive whole-app localized string table (>= 450 keys), got ${baseStrings.size}",
+            baseStrings.size >= 450
         )
 
         baseStrings.forEach { (key, value) ->
@@ -92,6 +99,127 @@ class LocalizationParityAndStoreTest {
                     actualTokens
                 )
             }
+        }
+    }
+
+    @Test
+    fun `live snapshot and ViewModel state relocalize cleanly across all 6 languages without rescanning`() {
+        val resDir = File(locateMainDir(), "res")
+        val enStrings = AppStrings.fromStringMap(parseStringsMap(File(resDir, "values/strings.xml")), Locale.ENGLISH)
+
+        val fixedNow = 1_780_000_000_000L
+        val baseSnapshot = DemoRepository.buildSnapshot(nowMs = fixedNow, strings = enStrings)
+        val basePush = DemoRepository.initialPushAuditRecords(nowMs = fixedNow, strings = enStrings)
+        val baseQuarantine = DemoRepository.initialQuarantineEntries(nowMs = fixedNow, strings = enStrings)
+        val baseHistory = DemoRepository.initialCleanupHistorySessions(nowMs = fixedNow, strings = enStrings)
+        val basePhoto = InspectedPhotoState(
+            sourceUri = null,
+            displayName = "PXL_Sample.jpg",
+            inspection = PrivacyScrubber.MetadataInspection(
+                format = PrivacyScrubber.ImageContainerFormat.JPEG,
+                hasExif = true,
+                hasGps = true,
+                hasXmpOrIptc = true,
+                metadataBytes = 38_420,
+                detectedFields = listOf("GPS Coordinates", "Device Make & Model", "XMP Container Metadata")
+            ),
+            lastActionSummary = "ready",
+            isDemoSample = true
+        ).relocalize(enStrings)
+        val baseProgress = ScanProgress(
+            stageTitle = "Preparing offline scanners",
+            currentPath = "/storage/emulated/0",
+            fraction = 0.1f,
+            stageKey = "scan_stage_preparing"
+        )
+
+        val targetLanguages = listOf(
+            "values-es" to Locale.forLanguageTag("es"),
+            "values-de" to Locale.GERMAN,
+            "values-fr" to Locale.FRENCH,
+            "values-ja" to Locale.JAPANESE,
+            "values-zh-rCN" to Locale.SIMPLIFIED_CHINESE
+        )
+
+        val historyStore = CleanupHistoryStore(File(tempFolder.root, "hist_loc.json"))
+
+        for ((dirName, locale) in targetLanguages) {
+            val langMap = parseStringsMap(File(resDir, "$dirName/strings.xml"))
+            val targetStrings = AppStrings.fromStringMap(langMap, locale)
+
+            val relocalized = ClearMyViewModel.relocalizeSnapshot(baseSnapshot, targetStrings)
+
+            // Every item badge and "Why safe" safetyReason must translate into the active language
+            assertEquals(baseSnapshot.allCleanupItems.size, relocalized.allCleanupItems.size)
+            relocalized.allCleanupItems.zip(baseSnapshot.allCleanupItems).forEach { (locItem, enItem) ->
+                assertNotEquals(
+                    "Expected safetyReason for ${locItem.id} to translate in $dirName",
+                    enItem.safetyReason,
+                    locItem.safetyReason
+                )
+                assertNotEquals(
+                    "Expected badge for ${locItem.id} to translate in $dirName",
+                    enItem.badge,
+                    locItem.badge
+                )
+            }
+
+            // Space Lens root, SystemStorageExplainer buckets, and Storage Bugs translate
+            assertEquals(langMap["lens_root_internal_storage"], relocalized.spaceRoot.name)
+            relocalized.systemBuckets.zip(baseSnapshot.systemBuckets).forEach { (locBucket, enBucket) ->
+                assertNotEquals("Bucket title '${enBucket.id}' must translate in $dirName", enBucket.title, locBucket.title)
+                assertNotEquals("Bucket advice '${enBucket.id}' must translate in $dirName", enBucket.safeActionAdvice, locBucket.safeActionAdvice)
+            }
+            relocalized.storageBugs.zip(baseSnapshot.storageBugs).forEach { (locBug, enBug) ->
+                assertNotEquals("Bug title '${enBug.id}' must translate in $dirName", enBug.title, locBug.title)
+                assertNotEquals("Bug action '${enBug.id}' must translate in $dirName", enBug.recommendedAction, locBug.recommendedAction)
+            }
+
+            // Adware Detective, Popup Timeline, WebAPK & Push Shield reasons translate
+            assertNotEquals(
+                baseSnapshot.adwareSuspects.first().displayLabel,
+                relocalized.adwareSuspects.first().displayLabel
+            )
+            assertNotEquals(
+                baseSnapshot.adwareSuspects.first().riskReasons,
+                relocalized.adwareSuspects.first().riskReasons
+            )
+            assertNotEquals(
+                baseSnapshot.recentPopupTimeline.first().riskBadges,
+                relocalized.recentPopupTimeline.first().riskBadges
+            )
+            assertNotEquals(
+                baseSnapshot.webApks.first().riskReasons,
+                relocalized.webApks.first().riskReasons
+            )
+
+            val locPush = basePush.map { it.relocalize(targetStrings) }
+            assertNotEquals(basePush.first().reasons, locPush.first().reasons)
+            assertNotEquals(basePush.first().lastTitle, locPush.first().lastTitle)
+
+            // Quarantine, History, EXIF fields, ScanProgress & Export Log translate
+            val locQuarantine = baseQuarantine.map { it.relocalize(targetStrings) }
+            assertNotEquals(baseQuarantine.first().categoryName, locQuarantine.first().categoryName)
+
+            val locHistory = baseHistory.map { it.relocalize(targetStrings) }
+            val exportedTxt = historyStore.formatPlainTextLog(
+                sessions = locHistory,
+                activeQuarantineIds = setOf("demo-trash-01"),
+                strings = targetStrings
+            )
+            val expectedHeader = langMap.getValue("log_export_header_title").replace("\\'", "'")
+            assertTrue(exportedTxt.contains(expectedHeader))
+
+            val locPhoto = basePhoto.relocalize(targetStrings)
+            assertNotEquals(basePhoto.localizedDetectedFields, locPhoto.localizedDetectedFields)
+
+            val locProgress = ClearMyViewModel.relocalizeScanProgress(baseProgress, targetStrings)
+            assertEquals(langMap["scan_stage_preparing"], locProgress.stageTitle)
+
+            // Round-trip back to English restores exact English strings!
+            val roundTripEn = ClearMyViewModel.relocalizeSnapshot(relocalized, enStrings)
+            assertEquals(baseSnapshot.allCleanupItems.map { it.safetyReason }, roundTripEn.allCleanupItems.map { it.safetyReason })
+            assertEquals(baseSnapshot.systemBuckets.map { it.title }, roundTripEn.systemBuckets.map { it.title })
         }
     }
 

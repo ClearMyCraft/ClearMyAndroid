@@ -8,11 +8,11 @@ plugins {
 
 val appVersionName: String = System.getenv("APP_VERSION_NAME")
     ?.takeIf { it.isNotBlank() }
-    ?: "0.2.0"
+    ?: "0.2.1"
 
 val appVersionCode: Int = System.getenv("APP_VERSION_CODE")
     ?.toIntOrNull()
-    ?: 2
+    ?: 3
 
 android {
     namespace = "com.clearmycraft.clearmyandroid"
@@ -88,7 +88,7 @@ android {
     }
 
     dependenciesInfo {
-        // F-Droid reproducible / zero-telemetry friendliness: exclude encrypted Google Play dependency block
+        // Reproducible / zero-telemetry build friendliness: exclude encrypted store dependency block
         includeInApk = false
         includeInBundle = false
     }

@@ -1,6 +1,7 @@
 package com.clearmycraft.clearmyandroid.core.shield
 
 import com.clearmycraft.clearmyandroid.core.model.WebApkEntry
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 
 /**
  * Sneaky WebAPK / Fake PWA Scam Scanner.
@@ -9,7 +10,9 @@ import com.clearmycraft.clearmyandroid.core.model.WebApkEntry
  * `org.chromium.webapk.shell_apk.*` manifest metadata, surfacing their bound origin URL
  * and scam risk score for 1-tap `ACTION_DELETE` uninstallation.
  */
-class WebApkScanner {
+class WebApkScanner(
+    private val strings: AppStrings = AppStrings.DefaultEnglish
+) {
 
     data class RawWebApkCandidate(
         val packageName: String,
@@ -48,7 +51,8 @@ class WebApkScanner {
                 domain = domain,
                 title = candidate.appLabel,
                 bodyText = startUrl,
-                totalPushCount = 1
+                totalPushCount = 1,
+                strings = strings
             )
 
             entries += WebApkEntry(
@@ -61,7 +65,8 @@ class WebApkScanner {
                 installedAtEpochMs = candidate.installedAtEpochMs,
                 riskScore = verdict.riskScore,
                 severity = verdict.severity,
-                riskReasons = verdict.reasons
+                riskReasons = verdict.reasons,
+                canonicalReasons = verdict.canonicalReasons
             )
         }
 

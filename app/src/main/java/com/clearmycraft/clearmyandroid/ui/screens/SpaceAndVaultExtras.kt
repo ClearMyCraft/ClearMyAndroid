@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.RestoreFromTrash
-import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -147,7 +147,7 @@ fun SystemBucketExplainerCard(
                 accent = if (bucket.isActionable) Color(0xFF34D399) else TextMuted
             )
             Text(
-                text = "What's safe: ${bucket.safeActionAdvice}",
+                text = stringResource(R.string.lens_bucket_whats_safe_format, bucket.safeActionAdvice),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (bucket.isActionable) Color(0xFF34D399) else TextMuted
             )
@@ -195,13 +195,17 @@ fun KnownStorageBugCard(
                     )
                 }
                 StatusPill(
-                    text = "${ByteFormatter.format(bug.affectedBytes)} · ${bug.affectedCount} files",
+                    text = stringResource(
+                        R.string.lens_bug_pill_format,
+                        ByteFormatter.format(bug.affectedBytes),
+                        bug.affectedCount
+                    ),
                     accent = Color(0xFFF59E0B)
                 )
             }
             Text(text = bug.explanation, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             Text(
-                text = "Fix: ${bug.recommendedAction}",
+                text = stringResource(R.string.lens_bug_fix_format, bug.recommendedAction),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.secondary
             )
@@ -225,7 +229,7 @@ fun StorageTrendCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Outlined.TrendingUp, contentDescription = null, tint = palette.primary)
+                Icon(Icons.AutoMirrored.Outlined.TrendingUp, contentDescription = null, tint = palette.primary)
                 Text(
                     text = stringResource(R.string.lens_trends_header),
                     style = MaterialTheme.typography.labelSmall,
@@ -341,7 +345,13 @@ fun MediaSqueezerCard(
             }
             state.lastSqueezeSummary?.let { sq ->
                 Text(
-                    text = "Saved ${sq.savedPercent}% on ${sq.fileName}: ${ByteFormatter.format(sq.beforeBytes)} → ${ByteFormatter.format(sq.afterBytes)} (Original in Trash)",
+                    text = stringResource(
+                        R.string.declutter_squeezer_saved_format,
+                        sq.savedPercent,
+                        sq.fileName,
+                        ByteFormatter.format(sq.beforeBytes),
+                        ByteFormatter.format(sq.afterBytes)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF34D399)
                 )
@@ -443,7 +453,11 @@ fun AppsFilterAndExperimentalCacheBar(
                     ) {
                         StatusPill(text = stringResource(R.string.vault_exp_cache_pill), accent = palette.secondary)
                         StatusPill(
-                            text = if (state.isShizukuInstalled) "Shizuku" else "A11y Guard",
+                            text = if (state.isShizukuInstalled) {
+                                stringResource(R.string.vault_exp_mode_privileged)
+                            } else {
+                                stringResource(R.string.vault_exp_mode_a11y_guard)
+                            },
                             accent = if (state.isShizukuInstalled) Color(0xFF34D399) else TextMuted
                         )
                     }
@@ -564,7 +578,11 @@ fun CleanupHistorySection(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${session.sectionTitle} · ${session.items.size} items",
+                                text = stringResource(
+                                    R.string.vault_history_session_title_format,
+                                    session.sectionTitle,
+                                    session.items.size
+                                ),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
@@ -664,6 +682,11 @@ fun ScheduleSettingsControls(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LowStorageThreshold.entries.forEach { thresh ->
                 val selected = schedule.lowStorageThreshold == thresh
+                val threshLabel = when (thresh) {
+                    LowStorageThreshold.GB_5 -> stringResource(R.string.threshold_5gb)
+                    LowStorageThreshold.GB_10 -> stringResource(R.string.threshold_10gb)
+                    LowStorageThreshold.GB_20 -> stringResource(R.string.threshold_20gb)
+                }
                 Surface(
                     modifier = Modifier
                         .weight(1f)
@@ -674,7 +697,7 @@ fun ScheduleSettingsControls(
                     border = BorderStroke(1.dp, if (selected) palette.secondary else Color.White.copy(alpha = 0.14f))
                 ) {
                     Text(
-                        text = "< ${thresh.label}",
+                        text = stringResource(R.string.settings_threshold_less_than_format, threshLabel),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) Color.White else TextSecondary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)

@@ -30,12 +30,16 @@ object ByteFormatter {
         }
     }
 
-    fun shortenPath(path: String, rootPrefix: String = "/storage/emulated/0"): String {
+    fun shortenPath(
+        path: String,
+        rootPrefix: String = "/storage/emulated/0",
+        rootLabel: String = "Internal Storage"
+    ): String {
         val normalized = path.replace('\\', '/')
         return if (normalized.startsWith("$rootPrefix/")) {
             normalized.removePrefix("$rootPrefix/")
         } else if (normalized == rootPrefix) {
-            "Internal Storage"
+            rootLabel
         } else {
             normalized
         }

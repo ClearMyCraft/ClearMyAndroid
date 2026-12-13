@@ -1,6 +1,7 @@
 package com.clearmycraft.clearmyandroid.core.shield
 
 import com.clearmycraft.clearmyandroid.core.model.PushRiskSeverity
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 
 /**
  * Offline Browser Web-Push Origin Extractor & Scareware Heuristic Engine.
@@ -118,7 +119,8 @@ object BrowserPushScanner {
         val browserName: String,
         val riskScore: Int,
         val severity: PushRiskSeverity,
-        val reasons: List<String>
+        val reasons: List<String>,
+        val canonicalReasons: List<String> = reasons
     )
 
     fun isSupportedBrowser(packageName: String): Boolean {
@@ -141,7 +143,6 @@ object BrowserPushScanner {
         title: String?,
         bodyText: String?
     ): String? {
-        // 1. Chromium / Samsung Internet channelId: "web:https://example.xyz:443;17123456"
         channelId?.trim()?.let { ch ->
             if (ch.lowercase() in INTERNAL_BROWSER_CHANNELS) {
                 // Only fall through if tag explicitly carries a web push origin
@@ -152,7 +153,6 @@ object BrowserPushScanner {
             }
         }
 
-        // 2. Chromium persistent notification tag: "p#https://example.top#0#..." or "n#https://..."
         notificationTag?.trim()?.let { tag ->
             CHROMIUM_TAG_ORIGIN_REGEX.find(tag)?.groupValues?.getOrNull(1)?.let { rawUrl ->
                 normalizeHost(rawUrl)?.let { return it }
@@ -165,17 +165,14 @@ object BrowserPushScanner {
             }
         }
 
-        // If channelId is explicitly an internal browser channel and tag had no web push marker, skip
         if (channelId?.trim()?.lowercase() in INTERNAL_BROWSER_CHANNELS) {
             return null
         }
 
-        // 3. Firefox / DuckDuckGo / Chromium subText (often exact domain or "via domain.tld")
         subText?.trim()?.takeIf { it.isNotBlank() }?.let { sub ->
             extractDomainToken(sub)?.let { return it }
         }
 
-        // 4. Title or body containing explicit origin URL/domain
         title?.trim()?.takeIf { it.isNotBlank() }?.let { t ->
             if (t.contains("http://", true) || t.contains("https://", true) || looksLikeBareDomain(t)) {
                 extractDomainToken(t)?.let { return it }
@@ -197,7 +194,8 @@ object BrowserPushScanner {
         subText: String?,
         title: String?,
         bodyText: String?,
-        priorPushCountForDomain: Int = 0
+        priorPushCountForDomain: Int = 0,
+        strings: AppStrings = AppStrings.DefaultEnglish
     ): PushHeuristicVerdict? {
         val domain = extractOriginDomain(
             channelId = channelId,
@@ -212,7 +210,8 @@ object BrowserPushScanner {
             domain = domain,
             title = title.orEmpty(),
             bodyText = bodyText.orEmpty(),
-            totalPushCount = priorPushCountForDomain + 1
+            totalPushCount = priorPushCountForDomain + 1,
+            strings = strings
         )
     }
 
@@ -221,50 +220,51 @@ object BrowserPushScanner {
         domain: String,
         title: String,
         bodyText: String,
-        totalPushCount: Int = 1
+        totalPushCount: Int = 1,
+        strings: AppStrings = AppStrings.DefaultEnglish
     ): PushHeuristicVerdict {
         val normalizedDomain = normalizeHost(domain) ?: domain.trim().lowercase()
         val combinedText = "$title $bodyText".lowercase()
         var score = 0
-        val reasons = mutableListOf<String>()
+        val canonicalReasons = mutableListOf<String>()
 
         val matchedScareware = SCAREWARE_THREAT_PHRASES.firstOrNull { combinedText.contains(it) }
         if (matchedScareware != null) {
             score += 48
-            reasons += "Scareware threat lure (\"$matchedScareware\")"
+            canonicalReasons += "Scareware threat lure (\"$matchedScareware\")"
         }
 
         val matchedCleaner = FAKE_CLEANER_STORAGE_PHRASES.firstOrNull { combinedText.contains(it) }
         if (matchedCleaner != null) {
             score += 36
-            reasons += "Fake storage/system lure (\"$matchedCleaner\")"
+            canonicalReasons += "Fake storage/system lure (\"$matchedCleaner\")"
         }
 
         val matchedPrize = PRIZE_PHISHING_CAPTCHA_PHRASES.firstOrNull { combinedText.contains(it) }
         if (matchedPrize != null) {
             score += 36
-            reasons += "Phishing, prize, or captcha-trap lure (\"$matchedPrize\")"
+            canonicalReasons += "Phishing, prize, or captcha-trap lure (\"$matchedPrize\")"
         }
 
         val tld = normalizedDomain.substringAfterLast('.', "")
         if (tld in HIGH_ABUSE_TLDS) {
             score += 30
-            reasons += "High-abuse push domain TLD (.$tld)"
+            canonicalReasons += "High-abuse push domain TLD (.$tld)"
         }
 
         val matchedDomainToken = DECEPTIVE_DOMAIN_TOKENS.firstOrNull { normalizedDomain.contains(it) }
         val hyphenCount = normalizedDomain.count { it == '-' }
         if (matchedDomainToken != null || hyphenCount >= 2) {
             score += 16
-            reasons += "Deceptive notification domain pattern ($normalizedDomain)"
+            canonicalReasons += "Deceptive notification domain pattern ($normalizedDomain)"
         }
 
         if (totalPushCount >= 10) {
             score += 28
-            reasons += "Aggressive push spam ($totalPushCount notifications)"
+            canonicalReasons += "Aggressive push spam ($totalPushCount notifications)"
         } else if (totalPushCount >= 5) {
             score += 18
-            reasons += "High push frequency ($totalPushCount notifications)"
+            canonicalReasons += "High push frequency ($totalPushCount notifications)"
         }
 
         val cappedScore = score.coerceIn(0, 100)
@@ -274,16 +274,19 @@ object BrowserPushScanner {
             else -> PushRiskSeverity.NORMAL_SITE
         }
 
-        if (reasons.isEmpty()) {
-            reasons += "Standard website push channel"
+        if (canonicalReasons.isEmpty()) {
+            canonicalReasons += "Standard website push channel"
         }
+
+        val localizedReasons = canonicalReasons.map { strings.localizePushReason(it) }
 
         return PushHeuristicVerdict(
             domain = normalizedDomain,
             browserName = browserDisplayName(browserPackage),
             riskScore = cappedScore,
             severity = severity,
-            reasons = reasons
+            reasons = localizedReasons,
+            canonicalReasons = canonicalReasons
         )
     }
 

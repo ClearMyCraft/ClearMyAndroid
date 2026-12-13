@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Block
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DonutLarge
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Search
@@ -1214,7 +1214,10 @@ private fun CleanupItemRow(
     onToggle: () -> Unit,
     onExclude: () -> Unit
 ) {
-    val isPreservedKeep = item.badge?.contains("Kept", ignoreCase = true) == true
+    val isPreservedKeep = !item.checkedByDefault && (
+        item.category == CleanupCategory.EXACT_DUPLICATES ||
+            item.category == CleanupCategory.SIMILAR_BURSTS
+        )
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         accentColor = if (checked) palette.primary else Color.White,
@@ -1319,7 +1322,7 @@ private fun SpaceLensBreadcrumbBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Up one folder",
+                    contentDescription = stringResource(R.string.cd_up_one_folder),
                     tint = TextPrimary,
                     modifier = Modifier.size(16.dp)
                 )
@@ -1382,7 +1385,7 @@ private fun SpaceNodeRow(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = if (node.isDirectory) Icons.Outlined.FolderOpen else Icons.Outlined.InsertDriveFile,
+                        imageVector = if (node.isDirectory) Icons.Outlined.FolderOpen else Icons.AutoMirrored.Outlined.InsertDriveFile,
                         contentDescription = null,
                         tint = if (node.isDirectory) palette.primary else TextSecondary,
                         modifier = Modifier.size(22.dp)
@@ -1484,19 +1487,19 @@ private fun InstalledAppCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusPill(
-                    text = "APK ${ByteFormatter.format(app.apkSizeBytes)}",
+                    text = stringResource(R.string.app_pill_apk_format, ByteFormatter.format(app.apkSizeBytes)),
                     accent = palette.primary
                 )
                 if (app.sharedMediaBytes > 0L) {
                     StatusPill(
-                        text = "Media ${ByteFormatter.format(app.sharedMediaBytes)}",
+                        text = stringResource(R.string.app_pill_media_format, ByteFormatter.format(app.sharedMediaBytes)),
                         accent = palette.secondary
                     )
                 }
                 app.daysSinceUsed?.let { days ->
                     if (days >= 60) {
                         StatusPill(
-                            text = "Unused ${days}d",
+                            text = stringResource(R.string.app_pill_unused_days_format, days),
                             accent = Color(0xFFFB7185)
                         )
                     }
@@ -1743,7 +1746,12 @@ private fun SettingsAndExclusionsDialog(
                     OutlinedTextField(
                         value = manualPath,
                         onValueChange = { manualPath = it },
-                        placeholder = { Text("/storage/emulated/0/Work", style = MaterialTheme.typography.bodySmall) },
+                        placeholder = {
+                            Text(
+                                stringResource(R.string.settings_exclusion_placeholder),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )

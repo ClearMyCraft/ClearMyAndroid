@@ -18,7 +18,7 @@ com.clearmycraft.clearmyandroid
 │   ├── shield/       BrowserPushScanner, PushAuditStore, PushActionBridge, WebApkScanner,
 │   │                 AdwareDetectiveScanner
 │   └── util/         ByteFormatter and zero-dependency RFC-8259 MiniJson codec
-├── localization/     AppLocalizer, LocaleStore & 6-language Compose configuration wrapper
+├── localization/     AppLocalizer, AppStrings, LocaleStore & 6-language live state re-localization
 ├── service/          PushShieldService, ScanSchedulerJobService, CacheAutomationAccessibilityService
 ├── widget/           ClearMyAppWidgetProvider (dark-glass Home-Screen RemoteViews widget)
 ├── ui/               Material 3 #090A14 Aurora-Glass Compose UI & ClearMyViewModel

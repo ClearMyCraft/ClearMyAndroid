@@ -24,6 +24,7 @@ import com.clearmycraft.clearmyandroid.core.safety.ExclusionStore
 import com.clearmycraft.clearmyandroid.core.scanner.CorpseScanner
 import com.clearmycraft.clearmyandroid.core.scanner.MessagingCleanerScanner
 import com.clearmycraft.clearmyandroid.core.scanner.SmartCareScanner
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import com.clearmycraft.clearmyandroid.widget.ClearMyAppWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Pure platform `JobScheduler` service for Daily / Weekly Read-Only Preview Scans
- * and Low-Storage Alerts. Zero Google Play Services, zero network, and NEVER deletes
+ * and Low-Storage Alerts. Zero proprietary cloud services, zero network, and NEVER deletes
  * or modifies files unattended.
  */
 class ScanSchedulerJobService : JobService() {
@@ -85,6 +86,7 @@ class ScanSchedulerJobService : JobService() {
         }
 
         fun executeReadOnlyPreviewScan(context: Context) {
+            val strings = AppStrings.fromContext(context)
             val root = AndroidPlatformAdapters.sharedStorageRoot()
             val overview = AndroidPlatformAdapters.readStorageOverview(root)
             val exclusions = ExclusionStore(AndroidPlatformAdapters.exclusionsFile(context))
@@ -95,15 +97,15 @@ class ScanSchedulerJobService : JobService() {
                 AndroidPlatformAdapters.hasFullStorageAccess(context) ||
                 AndroidPlatformAdapters.hasPartialMediaAccess(context)
             ) {
-                val smart = SmartCareScanner(apkReader, pkgProvider, exclusions)
+                val smart = SmartCareScanner(apkReader, pkgProvider, exclusions, strings)
                     .scan(root)
                     .filter { it.checkedByDefault }
                     .sumOf { it.sizeBytes }
-                val corpses = CorpseScanner(pkgProvider, exclusions)
+                val corpses = CorpseScanner(pkgProvider, exclusions, strings)
                     .scan(root)
                     .filter { it.checkedByDefault }
                     .sumOf { it.sizeBytes }
-                val chatSafe = MessagingCleanerScanner(exclusions)
+                val chatSafe = MessagingCleanerScanner(exclusions, strings = strings)
                     .scan(root)
                     .filter { it.checkedByDefault }
                     .sumOf { it.sizeBytes }
@@ -124,14 +126,20 @@ class ScanSchedulerJobService : JobService() {
             val decision = PreviewScheduleStore.evaluateAlert(
                 reclaimableBytes = reclaimableBytes,
                 freeBytes = overview.freeBytes,
-                threshold = updated.lowStorageThreshold
+                threshold = updated.lowStorageThreshold,
+                strings = strings
             )
             if (decision.shouldNotify) {
-                postLocalPreviewNotification(context, decision.title, decision.message)
+                postLocalPreviewNotification(context, decision.title, decision.message, strings)
             }
         }
 
-        private fun postLocalPreviewNotification(context: Context, title: String, message: String) {
+        private fun postLocalPreviewNotification(
+            context: Context,
+            title: String,
+            message: String,
+            strings: AppStrings
+        ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
                     context,
@@ -144,10 +152,10 @@ class ScanSchedulerJobService : JobService() {
                 ?: return
             val channel = NotificationChannel(
                 ALERT_CHANNEL_ID,
-                "Storage Preview & Low-Space Alerts",
+                strings.get(R.string.notif_channel_preview_name, "notif_channel_preview_name"),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Read-only scheduled scan summaries and low free-space warnings"
+                description = strings.get(R.string.notif_channel_preview_desc, "notif_channel_preview_desc")
             }
             nm.createNotificationChannel(channel)
 

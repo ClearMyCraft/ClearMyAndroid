@@ -455,6 +455,12 @@ private fun PushDomainAuditCard(
         PushRiskSeverity.NORMAL_SITE -> Color(0xFF34D399)
     }
 
+    val severityLabel = when (record.severity) {
+        PushRiskSeverity.CRITICAL_SCAREWARE -> stringResource(R.string.push_severity_critical)
+        PushRiskSeverity.SUSPICIOUS_SPAM -> stringResource(R.string.push_severity_suspicious)
+        PushRiskSeverity.NORMAL_SITE -> stringResource(R.string.push_severity_normal)
+    }
+
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         accentColor = accent,
@@ -479,13 +485,18 @@ private fun PushDomainAuditCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${record.browserName} · ${record.pushCount} pushes (${record.blockedCount} silenced)",
+                        text = stringResource(
+                            R.string.shield_push_domain_counts_format,
+                            record.browserName,
+                            record.pushCount,
+                            record.blockedCount
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
                 }
                 StatusPill(
-                    text = "Risk ${record.riskScore} · ${record.severity.label}",
+                    text = stringResource(R.string.shield_risk_severity_format, record.riskScore, severityLabel),
                     accent = accent
                 )
             }
@@ -594,7 +605,7 @@ private fun WebApkScamCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Bound URL: ${entry.boundOriginUrl}",
+                        text = stringResource(R.string.shield_webapk_bound_url_format, entry.boundOriginUrl),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                         maxLines = 2,
@@ -607,8 +618,15 @@ private fun WebApkScamCard(
                     )
                 }
                 StatusPill(
-                    text = "WebAPK · Risk ${entry.riskScore}",
+                    text = stringResource(R.string.shield_webapk_risk_format, entry.riskScore),
                     accent = palette.primary
+                )
+            }
+            entry.riskReasons.take(2).forEach { reason ->
+                Text(
+                    text = "• $reason",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted
                 )
             }
             Row(
@@ -687,7 +705,11 @@ private fun ForegroundTimelineCard(
     onUninstall: () -> Unit
 ) {
     val minsAgo = ((System.currentTimeMillis() - event.timestampEpochMs).coerceAtLeast(0L) / 60_000L)
-    val ageText = if (minsAgo <= 1L) "Just now" else "${minsAgo}m ago"
+    val ageText = if (minsAgo <= 1L) {
+        stringResource(R.string.shield_time_just_now)
+    } else {
+        stringResource(R.string.shield_time_mins_ago_format, minsAgo.toInt())
+    }
     val isHighRisk = event.riskScore >= 50
 
     GlassCard(
@@ -722,7 +744,7 @@ private fun ForegroundTimelineCard(
                     )
                 }
                 StatusPill(
-                    text = "$ageText · Risk ${event.riskScore}",
+                    text = stringResource(R.string.shield_timeline_age_risk_format, ageText, event.riskScore),
                     accent = if (isHighRisk) palette.primary else palette.secondary
                 )
             }
@@ -798,7 +820,10 @@ private fun AdwareSuspectCard(
                         color = TextMuted
                     )
                 }
-                StatusPill(text = "Risk ${suspect.riskScore}/100", accent = palette.primary)
+                StatusPill(
+                    text = stringResource(R.string.shield_suspect_risk_score_format, suspect.riskScore),
+                    accent = palette.primary
+                )
             }
 
             suspect.riskReasons.forEach { reason ->
@@ -913,19 +938,28 @@ private fun ExifScrubberCard(
                             )
                             StatusPill(
                                 text = if (photo.inspection.hasGps) {
-                                    "GPS Exposed (${ByteFormatter.format(photo.inspection.metadataBytes.toLong())})"
+                                    stringResource(
+                                        R.string.shield_exif_status_gps_format,
+                                        ByteFormatter.format(photo.inspection.metadataBytes.toLong())
+                                    )
                                 } else if (!photo.inspection.isClean) {
-                                    "${ByteFormatter.format(photo.inspection.metadataBytes.toLong())} Metadata"
+                                    stringResource(
+                                        R.string.shield_exif_status_metadata_format,
+                                        ByteFormatter.format(photo.inspection.metadataBytes.toLong())
+                                    )
                                 } else {
-                                    "Verified Clean"
+                                    stringResource(R.string.shield_exif_status_clean)
                                 },
                                 accent = if (photo.inspection.isClean) Color(0xFF34D399) else palette.primary
                             )
                         }
 
-                        if (photo.inspection.detectedFields.isNotEmpty()) {
+                        if (photo.localizedDetectedFields.isNotEmpty()) {
                             Text(
-                                text = "Found: ${photo.inspection.detectedFields.joinToString(" · ")}",
+                                text = stringResource(
+                                    R.string.shield_exif_found_fields_format,
+                                    photo.localizedDetectedFields.joinToString(" · ")
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -1055,9 +1089,13 @@ private fun ClipboardSanitizerCard(
                     ) {
                         Text(
                             text = if (res.removedParameters.isNotEmpty()) {
-                                "Stripped ${res.removedParameters.size} trackers: ${res.removedParameters.joinToString(", ")}"
+                                stringResource(
+                                    R.string.shield_clipboard_stripped_format,
+                                    res.removedParameters.size,
+                                    res.removedParameters.joinToString(", ")
+                                )
                             } else {
-                                "Link is already clean (0 trackers)"
+                                stringResource(R.string.shield_clipboard_already_clean)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = Color(0xFF34D399)

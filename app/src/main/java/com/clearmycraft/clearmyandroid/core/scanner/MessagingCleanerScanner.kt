@@ -2,9 +2,12 @@ package com.clearmycraft.clearmyandroid.core.scanner
 
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.CleanupItemSpec
 import com.clearmycraft.clearmyandroid.core.model.MessagingMediaBucket
+import com.clearmycraft.clearmyandroid.core.model.MessagingTargetKind
 import com.clearmycraft.clearmyandroid.core.safety.ExclusionStore
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 
 /**
@@ -14,13 +17,14 @@ import java.io.File
  */
 class MessagingCleanerScanner(
     private val exclusionStore: ExclusionStore? = null,
-    private val minLargeChatVideoBytes: Long = 15L * 1024L * 1024L
+    private val minLargeChatVideoBytes: Long = 15L * 1024L * 1024L,
+    private val strings: AppStrings = AppStrings.DefaultEnglish
 ) {
 
     private data class BucketTarget(
         val appName: String,
         val bucket: MessagingMediaBucket,
-        val title: String,
+        val targetKind: MessagingTargetKind,
         val relativePath: String
     )
 
@@ -42,17 +46,22 @@ class MessagingCleanerScanner(
             if (mediaFiles.isEmpty() || totalBytes <= 0L) continue
 
             val rel = ByteFormatter.shortenPath(dir.absolutePath, storageRoot.absolutePath)
-            results += CleanupItem(
+            results += CleanupItem.fromSpec(
                 id = "msg-bucket:${dir.absolutePath}",
                 path = dir.absolutePath,
-                title = "${target.appName} · ${target.title}",
-                subtitle = "$rel · ${mediaFiles.size} files",
                 category = CleanupCategory.MESSAGING_MEDIA,
                 sizeBytes = totalBytes,
                 lastModifiedEpochMs = dir.lastModified(),
+                spec = CleanupItemSpec.MessagingFolderBucket(
+                    appName = target.appName,
+                    targetKind = target.targetKind,
+                    bucket = target.bucket,
+                    relPath = rel,
+                    fileCount = mediaFiles.size
+                ),
+                strings = strings,
                 isDirectory = true,
-                checkedByDefault = target.bucket.safeDefaultCheck,
-                badge = target.bucket.label
+                checkedByDefault = target.bucket.safeDefaultCheck
             )
         }
 
@@ -70,17 +79,20 @@ class MessagingCleanerScanner(
                 if (isExcluded(child.absolutePath) || !seenPaths.add(child.absolutePath)) return@forEach
 
                 val rel = ByteFormatter.shortenPath(child.absolutePath, storageRoot.absolutePath)
-                results += CleanupItem(
+                results += CleanupItem.fromSpec(
                     id = "msg-vid:${child.absolutePath}",
                     path = child.absolutePath,
-                    title = child.name,
-                    subtitle = "$rel · $appName video",
                     category = CleanupCategory.MESSAGING_MEDIA,
                     sizeBytes = child.length(),
                     lastModifiedEpochMs = child.lastModified(),
+                    spec = CleanupItemSpec.MessagingChatVideo(
+                        fileName = child.name,
+                        appName = appName,
+                        relPath = rel
+                    ),
+                    strings = strings,
                     isDirectory = false,
-                    checkedByDefault = MessagingMediaBucket.LARGE_CHAT_VIDEOS.safeDefaultCheck,
-                    badge = "$appName · ${MessagingMediaBucket.LARGE_CHAT_VIDEOS.label}"
+                    checkedByDefault = MessagingMediaBucket.LARGE_CHAT_VIDEOS.safeDefaultCheck
                 )
             }
         }
@@ -93,31 +105,31 @@ class MessagingCleanerScanner(
     companion object {
         private val BUCKET_TARGETS = listOf(
             // WhatsApp Sent duplicate copies (safe default checked = true)
-            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, "Sent Images", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, "Sent Videos", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, "Sent Audio", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/Sent"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, "Sent Documents", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents/Sent"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, "Sent Images (Legacy)", "WhatsApp/Media/WhatsApp Images/Sent"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, "Sent Videos (Legacy)", "WhatsApp/Media/WhatsApp Video/Sent"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_IMAGES, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_VIDEOS, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_AUDIO, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/Sent"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_DOCUMENTS, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents/Sent"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_IMAGES_LEGACY, "WhatsApp/Media/WhatsApp Images/Sent"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_VIDEOS_LEGACY, "WhatsApp/Media/WhatsApp Video/Sent"),
 
             // WhatsApp Business Sent duplicate copies
-            BucketTarget("WhatsApp Business", MessagingMediaBucket.SENT_COPIES, "Sent Images", "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Images/Sent"),
-            BucketTarget("WhatsApp Business", MessagingMediaBucket.SENT_COPIES, "Sent Videos", "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Video/Sent"),
+            BucketTarget("WhatsApp Business", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_IMAGES, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Images/Sent"),
+            BucketTarget("WhatsApp Business", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_VIDEOS, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Video/Sent"),
 
             // Hidden .Statuses 24h story caches (safe default checked = true)
-            BucketTarget("WhatsApp", MessagingMediaBucket.HIDDEN_STATUSES, "Hidden .Statuses Cache", "Android/media/com.whatsapp/WhatsApp/Media/.Statuses"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.HIDDEN_STATUSES, "Hidden .Statuses (Legacy)", "WhatsApp/Media/.Statuses"),
-            BucketTarget("WhatsApp Business", MessagingMediaBucket.HIDDEN_STATUSES, "Hidden .Statuses Cache", "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.HIDDEN_STATUSES, MessagingTargetKind.HIDDEN_STATUSES, "Android/media/com.whatsapp/WhatsApp/Media/.Statuses"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.HIDDEN_STATUSES, MessagingTargetKind.HIDDEN_STATUSES_LEGACY, "WhatsApp/Media/.Statuses"),
+            BucketTarget("WhatsApp Business", MessagingMediaBucket.HIDDEN_STATUSES, MessagingTargetKind.HIDDEN_STATUSES, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses"),
 
             // Stickers & Animated GIFs
-            BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, "Stickers Cache", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, "Animated GIFs", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Animated Gifs"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, "Stickers (Legacy)", "WhatsApp/Media/WhatsApp Stickers"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, MessagingTargetKind.STICKERS_CACHE, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, MessagingTargetKind.ANIMATED_GIFS, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Animated Gifs"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, MessagingTargetKind.STICKERS_LEGACY, "WhatsApp/Media/WhatsApp Stickers"),
 
             // Voice Notes (opt-in review, checkedByDefault = false)
-            BucketTarget("WhatsApp", MessagingMediaBucket.VOICE_NOTES, "Voice Notes", "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Voice Notes"),
-            BucketTarget("WhatsApp", MessagingMediaBucket.VOICE_NOTES, "Voice Notes (Legacy)", "WhatsApp/Media/WhatsApp Voice Notes"),
-            BucketTarget("Telegram", MessagingMediaBucket.VOICE_NOTES, "Audio & Voice Notes", "Android/media/org.telegram.messenger/Telegram/Telegram Audio")
+            BucketTarget("WhatsApp", MessagingMediaBucket.VOICE_NOTES, MessagingTargetKind.VOICE_NOTES, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Voice Notes"),
+            BucketTarget("WhatsApp", MessagingMediaBucket.VOICE_NOTES, MessagingTargetKind.VOICE_NOTES_LEGACY, "WhatsApp/Media/WhatsApp Voice Notes"),
+            BucketTarget("Telegram", MessagingMediaBucket.VOICE_NOTES, MessagingTargetKind.AUDIO_VOICE_NOTES, "Android/media/org.telegram.messenger/Telegram/Telegram Audio")
         )
 
         private val CHAT_VIDEO_ROOTS = listOf(

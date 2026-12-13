@@ -3,9 +3,12 @@ package com.clearmycraft.clearmyandroid.core.privacy
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.CleanupItemSpec
 import com.clearmycraft.clearmyandroid.core.safety.TrashQuarantineManager
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.max
@@ -20,7 +23,8 @@ import kotlin.math.roundToInt
 class MediaSqueezer(
     private val quarantineManager: TrashQuarantineManager,
     private val transcoder: PhotoTranscoder = androidBitmapTranscoder,
-    private val minimumSavingsRatio: Double = 0.12
+    private val minimumSavingsRatio: Double = 0.12,
+    private val strings: AppStrings = AppStrings.DefaultEnglish
 ) {
 
     fun interface PhotoTranscoder {
@@ -52,36 +56,50 @@ class MediaSqueezer(
         preferWebp: Boolean = false
     ): Result<SqueezeResult> = runCatching {
         require(sourceFile.exists() && sourceFile.isFile) {
-            "Photo does not exist: ${sourceFile.absolutePath}"
+            strings.get(R.string.squeezer_err_missing_format, "squeezer_err_missing_format", sourceFile.absolutePath)
         }
         val originalBytes = sourceFile.readBytes()
         val beforeSize = originalBytes.size.toLong()
-        require(beforeSize > 0L) { "Source photo is empty" }
+        require(beforeSize > 0L) {
+            strings.get(R.string.squeezer_err_empty, "squeezer_err_empty")
+        }
 
         val compressed = transcoder.transcode(
             sourceBytes = originalBytes,
             qualityPercent = qualityPercent.coerceIn(40, 95),
             maxDimensionPx = maxDimensionPx.coerceAtLeast(512),
             preferWebp = preferWebp
-        ) ?: error("Could not decode photo for compression")
+        ) ?: error(strings.get(R.string.squeezer_err_decode, "squeezer_err_decode"))
 
         val afterSize = compressed.size.toLong()
         val savingsRatio = (beforeSize - afterSize).toDouble() / beforeSize.toDouble()
         require(afterSize in 1L until beforeSize && savingsRatio >= minimumSavingsRatio) {
-            "Photo is already well-compressed (savings below ${(minimumSavingsRatio * 100).toInt()}%)"
+            strings.get(
+                R.string.squeezer_err_already_compressed_format,
+                "squeezer_err_already_compressed_format",
+                (minimumSavingsRatio * 100).toInt()
+            )
         }
 
         // 1. Quarantine the untouched original into .ClearMyTrash FIRST for 1-tap restore
-        val quarantineItem = CleanupItem(
+        val quarantineItem = CleanupItem.fromSpec(
             id = "squeeze-orig:${sourceFile.absolutePath}",
             path = sourceFile.absolutePath,
-            title = "${sourceFile.name} (Pre-Squeeze Original)",
-            subtitle = sourceFile.absolutePath,
             category = CleanupCategory.SIMILAR_BURSTS,
             sizeBytes = beforeSize,
-            lastModifiedEpochMs = sourceFile.lastModified()
+            lastModifiedEpochMs = sourceFile.lastModified(),
+            spec = CleanupItemSpec.PreSqueezeOriginal(
+                fileName = sourceFile.name,
+                fullPath = sourceFile.absolutePath
+            ),
+            strings = strings
         )
-        val quarantineEntry = quarantineManager.quarantine(quarantineItem).getOrThrow()
+        val quarantineEntry = quarantineManager.quarantine(
+            item = quarantineItem,
+            categoryKeyOverride = "SQUEEZER_ORIGINAL",
+            squeezeOriginalFileName = sourceFile.name,
+            strings = strings
+        ).getOrThrow()
 
         // 2. Write the squeezed photo atomically
         val outExt = if (preferWebp) "webp" else "jpg"

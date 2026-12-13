@@ -1,6 +1,8 @@
 package com.clearmycraft.clearmyandroid.core.scanner
 
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.model.SpaceNode
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 
 /**
@@ -8,10 +10,14 @@ import java.io.File
  */
 class SpaceLensScanner(
     private val maxDepth: Int = 5,
-    private val maxVisibleChildrenPerDir: Int = 24
+    private val maxVisibleChildrenPerDir: Int = 24,
+    private val strings: AppStrings = AppStrings.DefaultEnglish
 ) {
 
-    fun scan(root: File, rootDisplayName: String = "Internal Storage"): SpaceNode {
+    fun scan(
+        root: File,
+        rootDisplayName: String = strings.get(R.string.lens_root_internal_storage, "lens_root_internal_storage")
+    ): SpaceNode {
         if (!root.exists()) {
             return SpaceNode(
                 name = rootDisplayName,
@@ -19,13 +25,19 @@ class SpaceLensScanner(
                 sizeBytes = 0L,
                 isDirectory = true,
                 itemCount = 0,
-                children = emptyList()
+                children = emptyList(),
+                isStorageRoot = true
             )
         }
-        return buildNode(root, depth = 0, overrideName = rootDisplayName)
+        return buildNode(root, depth = 0, overrideName = rootDisplayName, isRoot = true)
     }
 
-    private fun buildNode(file: File, depth: Int, overrideName: String? = null): SpaceNode {
+    private fun buildNode(
+        file: File,
+        depth: Int,
+        overrideName: String? = null,
+        isRoot: Boolean = false
+    ): SpaceNode {
         val displayName = overrideName ?: file.name.ifBlank { file.absolutePath }
         if (!file.isDirectory) {
             return SpaceNode(
@@ -34,7 +46,8 @@ class SpaceLensScanner(
                 sizeBytes = file.length(),
                 isDirectory = false,
                 itemCount = 1,
-                children = emptyList()
+                children = emptyList(),
+                isStorageRoot = isRoot
             )
         }
 
@@ -54,7 +67,8 @@ class SpaceLensScanner(
                 sizeBytes = leafBytes,
                 isDirectory = true,
                 itemCount = leafCount,
-                children = emptyList()
+                children = emptyList(),
+                isStorageRoot = isRoot
             )
         }
 
@@ -74,12 +88,13 @@ class SpaceLensScanner(
             val tailBytes = tail.sumOf { it.sizeBytes }
             val tailItems = tail.sumOf { it.itemCount }
             head + SpaceNode(
-                name = "${tail.size} smaller items",
+                name = strings.get(R.string.lens_smaller_items_format, "lens_smaller_items_format", tail.size),
                 path = "${file.absolutePath}/__aggregated__",
                 sizeBytes = tailBytes,
                 isDirectory = false,
                 itemCount = tailItems,
-                children = emptyList()
+                children = emptyList(),
+                aggregatedTailCount = tail.size
             )
         }
 
@@ -89,7 +104,8 @@ class SpaceLensScanner(
             sizeBytes = totalSize,
             isDirectory = true,
             itemCount = totalItems,
-            children = cappedChildren
+            children = cappedChildren,
+            isStorageRoot = isRoot
         )
     }
 

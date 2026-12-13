@@ -25,6 +25,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.model.AdwareSuspectEntry
 import com.clearmycraft.clearmyandroid.core.model.ApkArchiveMeta
 import com.clearmycraft.clearmyandroid.core.model.ForegroundPopupEvent
@@ -40,12 +41,20 @@ import com.clearmycraft.clearmyandroid.core.scanner.InstalledPackagesProvider
 import com.clearmycraft.clearmyandroid.core.shield.AdwareDetectiveScanner
 import com.clearmycraft.clearmyandroid.core.shield.WebApkScanner
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import com.clearmycraft.clearmyandroid.service.CacheAutomationAccessibilityService
 import java.io.File
 
 object AndroidPlatformAdapters {
 
     const val SHIZUKU_PACKAGE_ID = "moe.shizuku.privileged.api"
+
+    data class ScrubShareOutcome(
+        val chooserIntent: Intent,
+        val summary: String,
+        val strippedByteCount: Int,
+        val rawStrippedFields: List<String>
+    )
 
     fun sharedStorageRoot(): File = Environment.getExternalStorageDirectory()
 
@@ -249,7 +258,10 @@ object AndroidPlatformAdapters {
         }.getOrDefault(emptyMap())
     }
 
-    fun scanInstalledWebApks(context: Context): List<WebApkEntry> {
+    fun scanInstalledWebApks(
+        context: Context,
+        strings: AppStrings = AppStrings.fromContext(context)
+    ): List<WebApkEntry> {
         return runCatching {
             val pm = context.packageManager
             val packages = queryInstalledPackages(pm, PackageManager.GET_META_DATA)
@@ -277,13 +289,14 @@ object AndroidPlatformAdapters {
                     installedAtEpochMs = pkgInfo.firstInstallTime
                 )
             }
-            WebApkScanner().scanCandidates(candidates)
+            WebApkScanner(strings = strings).scanCandidates(candidates)
         }.getOrDefault(emptyList())
     }
 
     fun scanAdwareAndPopupTimeline(
         context: Context,
-        windowMinutes: Int = 30
+        windowMinutes: Int = 30,
+        strings: AppStrings = AppStrings.fromContext(context)
     ): Pair<List<AdwareSuspectEntry>, List<ForegroundPopupEvent>> {
         return runCatching {
             val pm = context.packageManager
@@ -372,7 +385,7 @@ object AndroidPlatformAdapters {
                 )
             }
 
-            val detective = AdwareDetectiveScanner()
+            val detective = AdwareDetectiveScanner(strings = strings)
             val suspects = detective.auditApps(profiles)
 
             val timeline = if (hasUsageStatsAccess(context)) {
@@ -408,14 +421,18 @@ object AndroidPlatformAdapters {
         }.getOrDefault(emptyList<AdwareSuspectEntry>() to emptyList())
     }
 
-    fun sanitizeClipboard(context: Context): ClipboardSanitizer.SanitizeResult? {
+    fun sanitizeClipboard(
+        context: Context,
+        strings: AppStrings = AppStrings.fromContext(context)
+    ): ClipboardSanitizer.SanitizeResult? {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
         val clip = clipboard.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         val rawText = clip.getItemAt(0)?.coerceToText(context)?.toString() ?: return null
         val result = ClipboardSanitizer.sanitizeText(rawText)
         if (result.wasModified) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("Clean URL", result.cleanedText))
+            val clipLabel = strings.get(R.string.clip_label_clean_url, "clip_label_clean_url")
+            clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, result.cleanedText))
         }
         return result
     }
@@ -432,25 +449,55 @@ object AndroidPlatformAdapters {
         }.getOrDefault(false)
     }
 
-    fun inspectImageUriMetadata(context: Context, sourceUri: Uri): Result<Pair<String, PrivacyScrubber.MetadataInspection>> {
+    fun inspectImageUriMetadata(
+        context: Context,
+        sourceUri: Uri,
+        strings: AppStrings = AppStrings.fromContext(context)
+    ): Result<Pair<String, PrivacyScrubber.MetadataInspection>> {
         return runCatching {
             val displayName = resolveDisplayName(context, sourceUri)
             val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
-                ?: error("Unable to read selected image")
+                ?: error(strings.get(R.string.error_unable_read_image, "error_unable_read_image"))
             displayName to PrivacyScrubber.inspect(bytes)
         }
     }
 
-    fun scrubImageUriToShareIntent(context: Context, sourceUri: Uri): Result<Pair<Intent, String>> {
+    fun formatExifScrubSummary(
+        strippedByteCount: Int,
+        rawStrippedFields: List<String>,
+        strings: AppStrings
+    ): String {
+        return if (strippedByteCount > 0) {
+            val localizedFields = rawStrippedFields
+                .map { strings.localizeExifField(it) }
+                .joinToString()
+                .ifBlank { "EXIF/GPS" }
+            strings.get(
+                R.string.exif_summary_stripped_format,
+                "exif_summary_stripped_format",
+                ByteFormatter.format(strippedByteCount.toLong()),
+                localizedFields
+            )
+        } else {
+            strings.get(R.string.exif_summary_verified_clean, "exif_summary_verified_clean")
+        }
+    }
+
+    fun scrubImageUriToShareOutcome(
+        context: Context,
+        sourceUri: Uri,
+        strings: AppStrings = AppStrings.fromContext(context)
+    ): Result<ScrubShareOutcome> {
         return runCatching {
             val rawBytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
-                ?: error("Could not read source image")
+                ?: error(strings.get(R.string.error_unable_read_image, "error_unable_read_image"))
             val result = PrivacyScrubber.scrubBytes(rawBytes)
             val (ext, mimeType) = when (result.format) {
                 PrivacyScrubber.ImageContainerFormat.JPEG -> "jpg" to "image/jpeg"
                 PrivacyScrubber.ImageContainerFormat.PNG -> "png" to "image/png"
                 PrivacyScrubber.ImageContainerFormat.WEBP -> "webp" to "image/webp"
-                PrivacyScrubber.ImageContainerFormat.UNSUPPORTED -> error("Unsupported image format")
+                PrivacyScrubber.ImageContainerFormat.UNSUPPORTED ->
+                    error(strings.get(R.string.share_clean_unsupported_format, "share_clean_unsupported_format"))
             }
 
             val cleanDir = File(context.cacheDir, "shared_clean").apply { mkdirs() }
@@ -468,33 +515,45 @@ object AndroidPlatformAdapters {
                 cleanFile
             )
 
+            val clipLabel = strings.get(R.string.clip_label_cleaned_image, "clip_label_cleaned_image")
+            val chooserTitle = strings.get(R.string.chooser_share_clean_photo, "chooser_share_clean_photo")
+
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = mimeType
                 putExtra(Intent.EXTRA_STREAM, cleanUri)
-                clipData = ClipData.newRawUri("Cleaned Image", cleanUri)
+                clipData = ClipData.newRawUri(clipLabel, cleanUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val chooser = Intent.createChooser(sendIntent, "Share Clean Photo (EXIF Removed)").apply {
+            val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
-            val summary = if (result.strippedByteCount > 0) {
-                "Stripped ${ByteFormatter.format(result.strippedByteCount.toLong())} of metadata (${
-                    result.strippedFields.joinToString().ifBlank { "EXIF/GPS" }
-                })"
-            } else {
-                "Verified clean — zero EXIF or GPS metadata present"
-            }
+            val summary = formatExifScrubSummary(result.strippedByteCount, result.strippedFields, strings)
 
-            chooser to summary
+            ScrubShareOutcome(
+                chooserIntent = chooser,
+                summary = summary,
+                strippedByteCount = result.strippedByteCount,
+                rawStrippedFields = result.strippedFields
+            )
         }
+    }
+
+    fun scrubImageUriToShareIntent(
+        context: Context,
+        sourceUri: Uri,
+        strings: AppStrings = AppStrings.fromContext(context)
+    ): Result<Pair<Intent, String>> {
+        return scrubImageUriToShareOutcome(context, sourceUri, strings)
+            .map { it.chooserIntent to it.summary }
     }
 
     fun squeezePhotoFromUri(
         context: Context,
         sourceUri: Uri,
         quarantineManager: TrashQuarantineManager,
-        preferWebp: Boolean = true
+        preferWebp: Boolean = true,
+        strings: AppStrings = AppStrings.fromContext(context)
     ): Result<MediaSqueezer.SqueezeResult> {
         return runCatching {
             val directPath = resolveFileSystemPath(context, sourceUri)
@@ -506,11 +565,11 @@ object AndroidPlatformAdapters {
                 val outDir = File(sharedStorageRoot(), "Pictures/ClearMySqueezed").apply { mkdirs() }
                 val staged = File(outDir, displayName)
                 val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
-                    ?: error("Could not read selected image")
+                    ?: error(strings.get(R.string.error_unable_read_image, "error_unable_read_image"))
                 staged.writeBytes(bytes)
                 staged
             }
-            MediaSqueezer(quarantineManager).squeezePhoto(
+            MediaSqueezer(quarantineManager = quarantineManager, strings = strings).squeezePhoto(
                 sourceFile = targetFile,
                 qualityPercent = 80,
                 maxDimensionPx = 2560,
@@ -519,7 +578,11 @@ object AndroidPlatformAdapters {
         }
     }
 
-    fun exportCleanupLogShareIntent(context: Context, plainTextLog: String): Result<Intent> {
+    fun exportCleanupLogShareIntent(
+        context: Context,
+        plainTextLog: String,
+        strings: AppStrings = AppStrings.fromContext(context)
+    ): Result<Intent> {
         return runCatching {
             val logsDir = File(context.cacheDir, "exported_logs").apply { mkdirs() }
             val logFile = File(logsDir, "clearmyandroid-cleanup-log.txt")
@@ -529,14 +592,16 @@ object AndroidPlatformAdapters {
                 "${context.packageName}.fileprovider",
                 logFile
             )
+            val clipLabel = strings.get(R.string.clip_label_cleanup_log, "clip_label_cleanup_log")
+            val chooserTitle = strings.get(R.string.chooser_export_cleanup_log, "chooser_export_cleanup_log")
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_TEXT, plainTextLog)
-                clipData = ClipData.newRawUri("Cleanup Log", uri)
+                clipData = ClipData.newRawUri(clipLabel, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            Intent.createChooser(send, "Export ClearMyAndroid Cleanup Log (.txt)").apply {
+            Intent.createChooser(send, chooserTitle).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         }

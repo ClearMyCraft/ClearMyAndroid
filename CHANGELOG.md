@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
+### Added
+- **100% Whole-App Dynamic Localization (`AppStrings`, `CleanupItemSpec`)**: Expanded all 6 offline language tables (`values`, `values-es`, `values-de`, `values-fr`, `values-ja`, `values-zh-rCN`) to 480+ parity-verified keys covering every scanner badge, subtitle, `"Why safe"` explanation, `SystemStorageExplainer` bucket and `.trashed-*` bug alert, `AdwareDetectiveScanner` risk reason, `BrowserPushScanner` / `WebApkScanner` heuristic reason, `ShareCleanActivity` toast/chooser, EXIF field label, scheduled notification, plain-text `.txt` cleanup history export, and instant zero-rescan `ClearMyViewModel` re-localization on language switch.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

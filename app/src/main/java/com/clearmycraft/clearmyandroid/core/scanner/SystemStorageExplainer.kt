@@ -1,9 +1,12 @@
 package com.clearmycraft.clearmyandroid.core.scanner
 
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.CleanupItemSpec
 import com.clearmycraft.clearmyandroid.core.model.StorageOverview
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 
 data class SystemBucketExplanation(
@@ -21,8 +24,47 @@ data class StorageBugFinding(
     val affectedBytes: Long,
     val affectedCount: Int,
     val explanation: String,
-    val recommendedAction: String
-)
+    val recommendedAction: String,
+    val ageDays: Int? = null,
+    val isDemoAction: Boolean = false
+) {
+    fun relocalize(strings: AppStrings): StorageBugFinding {
+        return when (id) {
+            "bug-mediastore-trashed" -> copy(
+                title = if (ageDays != null) {
+                    strings.get(R.string.bug_trashed_aged_title_format, "bug_trashed_aged_title_format", ageDays)
+                } else {
+                    strings.get(R.string.bug_trashed_title, "bug_trashed_title")
+                },
+                explanation = strings.get(R.string.bug_trashed_desc, "bug_trashed_desc"),
+                recommendedAction = if (isDemoAction) {
+                    strings.get(R.string.bug_trashed_demo_action, "bug_trashed_demo_action")
+                } else {
+                    strings.get(R.string.bug_trashed_action, "bug_trashed_action")
+                }
+            )
+            "bug-oversized-thumbnails" -> copy(
+                title = strings.get(R.string.bug_thumbnails_title, "bug_thumbnails_title"),
+                explanation = strings.get(
+                    R.string.bug_thumbnails_desc_format,
+                    "bug_thumbnails_desc_format",
+                    ByteFormatter.format(affectedBytes)
+                ),
+                recommendedAction = strings.get(R.string.bug_thumbnails_action, "bug_thumbnails_action")
+            )
+            "bug-unindexed-messaging" -> copy(
+                title = strings.get(R.string.bug_nomedia_title, "bug_nomedia_title"),
+                explanation = strings.get(
+                    R.string.bug_nomedia_desc_format,
+                    "bug_nomedia_desc_format",
+                    ByteFormatter.format(affectedBytes)
+                ),
+                recommendedAction = strings.get(R.string.bug_nomedia_action, "bug_nomedia_action")
+            )
+            else -> this
+        }
+    }
+}
 
 /**
  * Plain-Language "Other / System" Storage Explainer & Known Android Storage-Bug Detector.
@@ -33,7 +75,8 @@ data class StorageBugFinding(
 class SystemStorageExplainer(
     private val trashedOrphanMinAgeMs: Long = 30L * 24L * 3_600_000L,
     private val oversizedThumbnailsThresholdBytes: Long = 200L * 1024L * 1024L,
-    private val clockMs: () -> Long = { System.currentTimeMillis() }
+    private val clockMs: () -> Long = { System.currentTimeMillis() },
+    private val strings: AppStrings = AppStrings.DefaultEnglish
 ) {
 
     fun explainOtherAndSystem(
@@ -59,50 +102,50 @@ class SystemStorageExplainer(
         return listOf(
             SystemBucketExplanation(
                 id = "private-caches",
-                title = "Private App Caches & Sandboxes (/data/data)",
+                title = strings.get(R.string.bucket_private_caches_title, "bucket_private_caches_title"),
                 estimatedBytes = estimatedPrivateAppCaches,
-                plainExplanation = "Browser webviews, streaming buffers, and social feed caches stored inside each app's private sandbox.",
-                safeActionAdvice = "Safe to clear via Vault → Apps → Clear Cache (or Opt-In Auto-Clear) without losing accounts or logins.",
+                plainExplanation = strings.get(R.string.bucket_private_caches_desc, "bucket_private_caches_desc"),
+                safeActionAdvice = strings.get(R.string.bucket_private_caches_advice, "bucket_private_caches_advice"),
                 isActionable = true
             ),
             SystemBucketExplanation(
                 id = "messaging-databases",
-                title = "Messaging Media, Sent Copies & .Statuses",
+                title = strings.get(R.string.bucket_messaging_title, "bucket_messaging_title"),
                 estimatedBytes = messagingBytes,
-                plainExplanation = "Hidden .nomedia chat folders, Sent duplicate copies, and 24-hour .Statuses story caches excluded from your Gallery.",
-                safeActionAdvice = "Clean Sent duplicates and .Statuses safely in Declutter → Messaging Deep Cleaner.",
+                plainExplanation = strings.get(R.string.bucket_messaging_desc, "bucket_messaging_desc"),
+                safeActionAdvice = strings.get(R.string.bucket_messaging_advice, "bucket_messaging_advice"),
                 isActionable = messagingBytes > 0L
             ),
             SystemBucketExplanation(
                 id = "uninstalled-corpses",
-                title = "Uninstalled App Corpses",
+                title = strings.get(R.string.bucket_corpses_title, "bucket_corpses_title"),
                 estimatedBytes = corpseBytes,
-                plainExplanation = "Orphaned Android/media and vendor folders left behind after apps or games were uninstalled.",
-                safeActionAdvice = "Move verified corpses to .ClearMyTrash in Care → Uninstalled App Leftovers.",
+                plainExplanation = strings.get(R.string.bucket_corpses_desc, "bucket_corpses_desc"),
+                safeActionAdvice = strings.get(R.string.bucket_corpses_advice, "bucket_corpses_advice"),
                 isActionable = corpseBytes > 0L
             ),
             SystemBucketExplanation(
                 id = "mediastore-indexes",
-                title = "MediaStore .trashed Orphans & Thumbnail Blobs",
+                title = strings.get(R.string.bucket_mediastore_title, "bucket_mediastore_title"),
                 estimatedBytes = thumbnailAndTrashedBytes,
-                plainExplanation = "Gallery thumbnail cache indexes and expired .trashed-* files that failed MediaStore background expiry.",
-                safeActionAdvice = "Safe to quarantine — Android rebuilds active thumbnails automatically.",
+                plainExplanation = strings.get(R.string.bucket_mediastore_desc, "bucket_mediastore_desc"),
+                safeActionAdvice = strings.get(R.string.bucket_mediastore_advice, "bucket_mediastore_advice"),
                 isActionable = thumbnailAndTrashedBytes > 0L
             ),
             SystemBucketExplanation(
                 id = "ota-ab-slots",
-                title = "Pending System Updates & Virtual A/B Snapshots",
+                title = strings.get(R.string.bucket_ota_title, "bucket_ota_title"),
                 estimatedBytes = estimatedOtaAndAbSlots,
-                plainExplanation = "Temporary Copy-on-Write snapshots and staged OTA update blocks reserved by Android's seamless update engine.",
-                safeActionAdvice = "Restart your phone after installing an Android system update so the OS merges and frees snapshot blocks.",
+                plainExplanation = strings.get(R.string.bucket_ota_desc, "bucket_ota_desc"),
+                safeActionAdvice = strings.get(R.string.bucket_ota_advice, "bucket_ota_advice"),
                 isActionable = false
             ),
             SystemBucketExplanation(
                 id = "core-os",
-                title = "Core Android OS, Firmware & ART Runtime",
+                title = strings.get(R.string.bucket_core_os_title, "bucket_core_os_title"),
                 estimatedBytes = estimatedCoreOs,
-                plainExplanation = "Read-only Android OS partitions, vendor drivers, and precompiled app bytecode.",
-                safeActionAdvice = "Required by your phone — never attempt to modify or delete OS partitions.",
+                plainExplanation = strings.get(R.string.bucket_core_os_desc, "bucket_core_os_desc"),
+                safeActionAdvice = strings.get(R.string.bucket_core_os_advice, "bucket_core_os_advice"),
                 isActionable = false
             )
         ).sortedByDescending { it.estimatedBytes }
@@ -136,25 +179,27 @@ class SystemStorageExplainer(
             val bytes = lingeringTrashed.sumOf { it.length() }
             findings += StorageBugFinding(
                 id = "bug-mediastore-trashed",
-                title = "Lingering .trashed-* MediaStore Orphans",
+                title = strings.get(R.string.bug_trashed_title, "bug_trashed_title"),
                 affectedBytes = bytes,
                 affectedCount = lingeringTrashed.size,
-                explanation = "Android's MediaStore trash sometimes fails to purge expired .trashed-* files after 30 days, leaving hidden orphan media on disk.",
-                recommendedAction = "Safe to move to ClearMyAndroid Trash Quarantine to reclaim hidden space."
+                explanation = strings.get(R.string.bug_trashed_desc, "bug_trashed_desc"),
+                recommendedAction = strings.get(R.string.bug_trashed_action, "bug_trashed_action")
             )
             for (orphan in lingeringTrashed) {
                 val rel = ByteFormatter.shortenPath(orphan.absolutePath, storageRoot.absolutePath)
-                cleanupItems += CleanupItem(
+                cleanupItems += CleanupItem.fromSpec(
                     id = "trashed-orphan:${orphan.absolutePath}",
                     path = orphan.absolutePath,
-                    title = orphan.name,
-                    subtitle = "$rel · Expired MediaStore .trashed orphan",
                     category = CleanupCategory.EXPENDABLE_JUNK,
                     sizeBytes = orphan.length(),
                     lastModifiedEpochMs = orphan.lastModified(),
+                    spec = CleanupItemSpec.TrashedOrphan(
+                        fileName = orphan.name,
+                        relPath = rel
+                    ),
+                    strings = strings,
                     isDirectory = false,
-                    checkedByDefault = true,
-                    badge = "Expired .trashed Bug"
+                    checkedByDefault = true
                 )
             }
         }
@@ -170,11 +215,15 @@ class SystemStorageExplainer(
         if (thumbBytes >= oversizedThumbnailsThresholdBytes) {
             findings += StorageBugFinding(
                 id = "bug-oversized-thumbnails",
-                title = "Oversized .thumbnails Index Bloat",
+                title = strings.get(R.string.bug_thumbnails_title, "bug_thumbnails_title"),
                 affectedBytes = thumbBytes,
                 affectedCount = thumbFiles.size,
-                explanation = "Gallery thumbnail indexes (${ByteFormatter.format(thumbBytes)}) have grown disproportionately large from deleted photos and videos.",
-                recommendedAction = "Clean .thumbnails in Care — active photo thumbnails regenerate on demand."
+                explanation = strings.get(
+                    R.string.bug_thumbnails_desc_format,
+                    "bug_thumbnails_desc_format",
+                    ByteFormatter.format(thumbBytes)
+                ),
+                recommendedAction = strings.get(R.string.bug_thumbnails_action, "bug_thumbnails_action")
             )
         }
 
@@ -191,11 +240,15 @@ class SystemStorageExplainer(
         if (hiddenMsgBytes > 0L) {
             findings += StorageBugFinding(
                 id = "bug-unindexed-messaging",
-                title = "Hidden .nomedia Messaging Cache",
+                title = strings.get(R.string.bug_nomedia_title, "bug_nomedia_title"),
                 affectedBytes = hiddenMsgBytes,
                 affectedCount = hiddenMsgFiles.size,
-                explanation = "Hidden .nomedia markers hide ${ByteFormatter.format(hiddenMsgBytes)} of Sent copies and .Statuses from your Gallery, inflating \"Other\" storage.",
-                recommendedAction = "Review Declutter → Messaging Deep Cleaner."
+                explanation = strings.get(
+                    R.string.bug_nomedia_desc_format,
+                    "bug_nomedia_desc_format",
+                    ByteFormatter.format(hiddenMsgBytes)
+                ),
+                recommendedAction = strings.get(R.string.bug_nomedia_action, "bug_nomedia_action")
             )
         }
 

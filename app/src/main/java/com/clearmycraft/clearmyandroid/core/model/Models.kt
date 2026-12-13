@@ -1,8 +1,10 @@
 package com.clearmycraft.clearmyandroid.core.model
 
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.scanner.StorageBugFinding
 import com.clearmycraft.clearmyandroid.core.scanner.StorageTrendReport
 import com.clearmycraft.clearmyandroid.core.scanner.SystemBucketExplanation
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 
 enum class AppSection(val title: String) {
     SMART_CARE("Care"),
@@ -95,13 +97,62 @@ enum class CleanupCategory(
 
 enum class MessagingMediaBucket(
     val label: String,
-    val safeDefaultCheck: Boolean
+    val safeDefaultCheck: Boolean,
+    val safetyToken: String
 ) {
-    SENT_COPIES("Sent Duplicate Copy", true),
-    HIDDEN_STATUSES("Hidden .Statuses Cache", true),
-    STICKERS_GIFS("Stickers & GIF Cache", true),
-    VOICE_NOTES("Voice Notes & Audio", false),
-    LARGE_CHAT_VIDEOS("Chat Videos", false)
+    SENT_COPIES("Sent Duplicate Copy", true, "sent"),
+    HIDDEN_STATUSES("Hidden .Statuses Cache", true, "statuses"),
+    STICKERS_GIFS("Stickers & GIF Cache", true, "sticker"),
+    VOICE_NOTES("Voice Notes & Audio", false, "voice"),
+    LARGE_CHAT_VIDEOS("Chat Videos", false, "video")
+}
+
+enum class MessagingTargetKind {
+    SENT_IMAGES,
+    SENT_VIDEOS,
+    SENT_AUDIO,
+    SENT_DOCUMENTS,
+    SENT_IMAGES_LEGACY,
+    SENT_VIDEOS_LEGACY,
+    HIDDEN_STATUSES,
+    HIDDEN_STATUSES_LEGACY,
+    STICKERS_CACHE,
+    ANIMATED_GIFS,
+    STICKERS_LEGACY,
+    VOICE_NOTES,
+    VOICE_NOTES_LEGACY,
+    AUDIO_VOICE_NOTES;
+
+    fun localizedLabel(strings: AppStrings): String = when (this) {
+        SENT_IMAGES -> strings.get(R.string.msg_target_sent_images, "msg_target_sent_images")
+        SENT_VIDEOS -> strings.get(R.string.msg_target_sent_videos, "msg_target_sent_videos")
+        SENT_AUDIO -> strings.get(R.string.msg_target_sent_audio, "msg_target_sent_audio")
+        SENT_DOCUMENTS -> strings.get(R.string.msg_target_sent_documents, "msg_target_sent_documents")
+        SENT_IMAGES_LEGACY -> strings.get(R.string.msg_target_sent_images_legacy, "msg_target_sent_images_legacy")
+        SENT_VIDEOS_LEGACY -> strings.get(R.string.msg_target_sent_videos_legacy, "msg_target_sent_videos_legacy")
+        HIDDEN_STATUSES -> strings.get(R.string.msg_target_hidden_statuses, "msg_target_hidden_statuses")
+        HIDDEN_STATUSES_LEGACY -> strings.get(R.string.msg_target_hidden_statuses_legacy, "msg_target_hidden_statuses_legacy")
+        STICKERS_CACHE -> strings.get(R.string.msg_target_stickers_cache, "msg_target_stickers_cache")
+        ANIMATED_GIFS -> strings.get(R.string.msg_target_animated_gifs, "msg_target_animated_gifs")
+        STICKERS_LEGACY -> strings.get(R.string.msg_target_stickers_legacy, "msg_target_stickers_legacy")
+        VOICE_NOTES -> strings.get(R.string.msg_target_voice_notes, "msg_target_voice_notes")
+        VOICE_NOTES_LEGACY -> strings.get(R.string.msg_target_voice_notes_legacy, "msg_target_voice_notes_legacy")
+        AUDIO_VOICE_NOTES -> strings.get(R.string.msg_target_audio_voice_notes, "msg_target_audio_voice_notes")
+    }
+}
+
+enum class JunkFileKind {
+    CRASH_DUMP,
+    LOG_FILE,
+    BACKUP_REMNANT,
+    TEMP_FILE;
+
+    fun localizedBadge(strings: AppStrings): String = when (this) {
+        CRASH_DUMP -> strings.get(R.string.badge_crash_dump, "badge_crash_dump")
+        LOG_FILE -> strings.get(R.string.badge_log_file, "badge_log_file")
+        BACKUP_REMNANT -> strings.get(R.string.badge_backup_remnant, "badge_backup_remnant")
+        TEMP_FILE -> strings.get(R.string.badge_temp_file, "badge_temp_file")
+    }
 }
 
 enum class ApkInstallStatus(val label: String) {
@@ -114,6 +165,350 @@ enum class PushRiskSeverity(val label: String) {
     CRITICAL_SCAREWARE("Scareware Threat"),
     SUSPICIOUS_SPAM("Suspicious Spam"),
     NORMAL_SITE("Allowed Site")
+}
+
+sealed interface CleanupItemSpec {
+
+    data class RenderedFields(
+        val title: String,
+        val subtitle: String,
+        val badge: String?,
+        val safetyReason: String
+    )
+
+    fun render(strings: AppStrings): RenderedFields
+
+    data class ApkInstaller(
+        val displayLabel: String,
+        val versionNote: String,
+        val relPath: String,
+        val status: ApkInstallStatus
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val statusText = strings.apkStatusLabel(status)
+            val checked = status != ApkInstallStatus.STANDALONE_APK
+            return RenderedFields(
+                title = "$displayLabel ($versionNote)",
+                subtitle = strings.get(R.string.item_sub_apk_status_format, "item_sub_apk_status_format", relPath, statusText),
+                badge = statusText,
+                safetyReason = strings.safetyReason(CleanupCategory.ORPHANED_APKS, status.name, checked)
+            )
+        }
+    }
+
+    data class MediaCorpse(
+        val appLabel: String,
+        val relPath: String,
+        val fileCount: Int,
+        val packageName: String?,
+        val isRenderCacheDemo: Boolean = false
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val subtitle = when {
+                isRenderCacheDemo -> strings.get(
+                    R.string.item_sub_corpse_render_caches_format,
+                    "item_sub_corpse_render_caches_format",
+                    relPath,
+                    fileCount
+                )
+                !packageName.isNullOrBlank() -> strings.get(
+                    R.string.item_sub_corpse_pkg_uninstalled_format,
+                    "item_sub_corpse_pkg_uninstalled_format",
+                    relPath,
+                    fileCount,
+                    packageName
+                )
+                else -> strings.get(
+                    R.string.item_sub_corpse_uninstalled_short_format,
+                    "item_sub_corpse_uninstalled_short_format",
+                    relPath,
+                    fileCount
+                )
+            }
+            return RenderedFields(
+                title = strings.get(R.string.item_title_leftover_media_format, "item_title_leftover_media_format", appLabel),
+                subtitle = subtitle,
+                badge = strings.get(R.string.badge_verified_corpse, "badge_verified_corpse"),
+                safetyReason = strings.safetyReason(CleanupCategory.APP_CORPSES, "corpse", true)
+            )
+        }
+    }
+
+    data class VendorFolderCorpse(
+        val displayLabel: String,
+        val relPath: String,
+        val fileCount: Int,
+        val primaryPkg: String,
+        val isVerifiedReverseDomain: Boolean
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val badge = if (isVerifiedReverseDomain) {
+                strings.get(R.string.badge_verified_corpse, "badge_verified_corpse")
+            } else {
+                strings.get(R.string.badge_uninstalled_app_folder, "badge_uninstalled_app_folder")
+            }
+            return RenderedFields(
+                title = strings.get(R.string.item_title_leftovers_format, "item_title_leftovers_format", displayLabel),
+                subtitle = strings.get(
+                    R.string.item_sub_vendor_not_installed_format,
+                    "item_sub_vendor_not_installed_format",
+                    relPath,
+                    fileCount,
+                    primaryPkg
+                ),
+                badge = badge,
+                safetyReason = strings.safetyReason(CleanupCategory.APP_CORPSES, "corpse", isVerifiedReverseDomain)
+            )
+        }
+    }
+
+    data class ThumbnailCache(
+        val parentName: String?,
+        val relPath: String,
+        val fileCount: Int
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val parent = parentName?.takeIf { it.isNotBlank() }
+                ?: strings.get(R.string.item_title_media_fallback, "item_title_media_fallback")
+            return RenderedFields(
+                title = strings.get(R.string.item_title_thumbnail_cache_format, "item_title_thumbnail_cache_format", parent),
+                subtitle = strings.get(R.string.item_sub_thumbnails_count_format, "item_sub_thumbnails_count_format", relPath, fileCount),
+                badge = strings.get(R.string.badge_thumbnail_cache, "badge_thumbnail_cache"),
+                safetyReason = strings.safetyReason(CleanupCategory.EXPENDABLE_JUNK, "thumbnail", true)
+            )
+        }
+    }
+
+    data class TrashedOrphan(
+        val fileName: String,
+        val relPath: String,
+        val ageDays: Int? = null
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val subtitle = if (ageDays != null) {
+                strings.get(R.string.item_sub_trashed_days_ago_format, "item_sub_trashed_days_ago_format", relPath, ageDays)
+            } else {
+                strings.get(R.string.item_sub_trashed_orphan_format, "item_sub_trashed_orphan_format", relPath)
+            }
+            return RenderedFields(
+                title = fileName,
+                subtitle = subtitle,
+                badge = strings.get(R.string.badge_expired_trashed_bug, "badge_expired_trashed_bug"),
+                safetyReason = strings.safetyReason(CleanupCategory.EXPENDABLE_JUNK, "trashed", true)
+            )
+        }
+    }
+
+    data class JunkFile(
+        val fileName: String,
+        val relPath: String,
+        val kind: JunkFileKind
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = fileName,
+                subtitle = relPath,
+                badge = kind.localizedBadge(strings),
+                safetyReason = strings.safetyReason(CleanupCategory.EXPENDABLE_JUNK, "log", true)
+            )
+        }
+    }
+
+    data class EmptyFolder(
+        val dirName: String,
+        val relPath: String,
+        val nestedCount: Int
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val subtitle = if (nestedCount > 1) {
+                strings.get(R.string.item_sub_empty_nested_format, "item_sub_empty_nested_format", relPath, nestedCount)
+            } else {
+                strings.get(R.string.item_sub_empty_single_format, "item_sub_empty_single_format", relPath)
+            }
+            val badge = if (nestedCount > 1) {
+                strings.get(R.string.badge_empty_dirs_count_format, "badge_empty_dirs_count_format", nestedCount)
+            } else {
+                strings.get(R.string.badge_empty_folder_single, "badge_empty_folder_single")
+            }
+            return RenderedFields(
+                title = dirName,
+                subtitle = subtitle,
+                badge = badge,
+                safetyReason = strings.safetyReason(CleanupCategory.EMPTY_FOLDERS, null, true)
+            )
+        }
+    }
+
+    data class ExactDuplicateOriginal(
+        val fileName: String,
+        val relPath: String,
+        val shortHash: String
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = fileName,
+                subtitle = strings.get(R.string.item_sub_dup_original_format, "item_sub_dup_original_format", relPath, shortHash),
+                badge = strings.get(R.string.badge_original_kept, "badge_original_kept"),
+                safetyReason = strings.safetyReason(CleanupCategory.EXACT_DUPLICATES, "original", false)
+            )
+        }
+    }
+
+    data class ExactDuplicateCopy(
+        val fileName: String,
+        val relPath: String,
+        val originalFileName: String? = null
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val subtitle = if (!originalFileName.isNullOrBlank()) {
+                strings.get(R.string.item_sub_dup_match_with_format, "item_sub_dup_match_with_format", relPath, originalFileName)
+            } else {
+                strings.get(R.string.item_sub_dup_match_short_format, "item_sub_dup_match_short_format", relPath)
+            }
+            return RenderedFields(
+                title = fileName,
+                subtitle = subtitle,
+                badge = strings.get(R.string.badge_exact_duplicate, "badge_exact_duplicate"),
+                safetyReason = strings.safetyReason(CleanupCategory.EXACT_DUPLICATES, "duplicate", true)
+            )
+        }
+    }
+
+    data class SimilarBurstBest(
+        val fileName: String,
+        val relPath: String,
+        val hashHex: String,
+        val sharpnessScore: Int
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = fileName,
+                subtitle = strings.get(R.string.item_sub_burst_best_format, "item_sub_burst_best_format", relPath, hashHex, sharpnessScore),
+                badge = strings.get(R.string.badge_best_shot_kept, "badge_best_shot_kept"),
+                safetyReason = strings.safetyReason(CleanupCategory.SIMILAR_BURSTS, "best", false)
+            )
+        }
+    }
+
+    data class SimilarBurstAlternative(
+        val fileName: String,
+        val relPath: String,
+        val bestFileName: String,
+        val hammingDelta: Int,
+        val sharpnessScore: Int
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = fileName,
+                subtitle = strings.get(
+                    R.string.item_sub_burst_similar_format,
+                    "item_sub_burst_similar_format",
+                    relPath,
+                    bestFileName,
+                    hammingDelta,
+                    sharpnessScore
+                ),
+                badge = strings.get(R.string.badge_similar_burst, "badge_similar_burst"),
+                safetyReason = strings.safetyReason(CleanupCategory.SIMILAR_BURSTS, "burst", true)
+            )
+        }
+    }
+
+    data class BlurryPhoto(
+        val fileName: String,
+        val relPath: String,
+        val scoreFormatted: String
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = fileName,
+                subtitle = strings.get(R.string.item_sub_blurry_score_format, "item_sub_blurry_score_format", relPath, scoreFormatted),
+                badge = strings.get(R.string.badge_blurry_photo, "badge_blurry_photo"),
+                safetyReason = strings.safetyReason(CleanupCategory.BLURRY_PHOTOS, "blurry", false)
+            )
+        }
+    }
+
+    data class MessagingFolderBucket(
+        val appName: String,
+        val targetKind: MessagingTargetKind,
+        val bucket: MessagingMediaBucket,
+        val relPath: String,
+        val fileCount: Int
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = "$appName · ${targetKind.localizedLabel(strings)}",
+                subtitle = strings.get(R.string.item_sub_msg_files_count_format, "item_sub_msg_files_count_format", relPath, fileCount),
+                badge = strings.messagingBucketBadge(bucket),
+                safetyReason = strings.safetyReason(CleanupCategory.MESSAGING_MEDIA, bucket.safetyToken, bucket.safeDefaultCheck)
+            )
+        }
+    }
+
+    data class MessagingChatVideo(
+        val fileName: String,
+        val appName: String,
+        val relPath: String
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = fileName,
+                subtitle = strings.get(R.string.item_sub_msg_app_video_format, "item_sub_msg_app_video_format", relPath, appName),
+                badge = strings.messagingBucketBadge(MessagingMediaBucket.LARGE_CHAT_VIDEOS, appName),
+                safetyReason = strings.safetyReason(CleanupCategory.MESSAGING_MEDIA, "video", false)
+            )
+        }
+    }
+
+    data class LargeVideo(
+        val fileName: String,
+        val relPath: String,
+        val formattedSize: String
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = fileName,
+                subtitle = strings.get(R.string.item_sub_large_video_size_format, "item_sub_large_video_size_format", relPath, formattedSize),
+                badge = strings.get(R.string.badge_large_video, "badge_large_video"),
+                safetyReason = strings.safetyReason(CleanupCategory.LARGE_VIDEOS, null, false)
+            )
+        }
+    }
+
+    data class ScreenCapture(
+        val fileName: String,
+        val relPath: String,
+        val isRecording: Boolean
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            val badge = if (isRecording) {
+                strings.get(R.string.badge_screen_recording, "badge_screen_recording")
+            } else {
+                strings.get(R.string.badge_old_screenshot, "badge_old_screenshot")
+            }
+            return RenderedFields(
+                title = fileName,
+                subtitle = relPath,
+                badge = badge,
+                safetyReason = strings.safetyReason(CleanupCategory.SCREENSHOTS, null, false)
+            )
+        }
+    }
+
+    data class PreSqueezeOriginal(
+        val fileName: String,
+        val fullPath: String
+    ) : CleanupItemSpec {
+        override fun render(strings: AppStrings): RenderedFields {
+            return RenderedFields(
+                title = strings.get(R.string.squeezer_original_title_format, "squeezer_original_title_format", fileName),
+                subtitle = fullPath,
+                badge = null,
+                safetyReason = strings.safetyReason(CleanupCategory.SIMILAR_BURSTS, "burst", true)
+            )
+        }
+    }
 }
 
 data class PushSiteAuditRecord(
@@ -131,8 +526,23 @@ data class PushSiteAuditRecord(
     val lastBody: String,
     val lastSeenEpochMs: Long,
     val isAutoMuted: Boolean,
-    val hasNativeUnsubscribe: Boolean = false
-)
+    val hasNativeUnsubscribe: Boolean = false,
+    val canonicalReasons: List<String> = reasons,
+    val demoTitleIndex: Int? = null
+) {
+    fun relocalize(strings: AppStrings): PushSiteAuditRecord {
+        val localizedTitle = when (demoTitleIndex) {
+            1 -> strings.get(R.string.demo_push_title_1, "demo_push_title_1")
+            2 -> strings.get(R.string.demo_push_title_2, "demo_push_title_2")
+            3 -> strings.get(R.string.demo_push_title_3, "demo_push_title_3")
+            else -> lastTitle
+        }
+        return copy(
+            reasons = canonicalReasons.map { strings.localizePushReason(it) },
+            lastTitle = localizedTitle
+        )
+    }
+}
 
 data class WebApkEntry(
     val packageName: String,
@@ -144,8 +554,17 @@ data class WebApkEntry(
     val installedAtEpochMs: Long,
     val riskScore: Int,
     val severity: PushRiskSeverity,
-    val riskReasons: List<String>
-)
+    val riskReasons: List<String>,
+    val canonicalReasons: List<String> = riskReasons,
+    val isDemoEntry: Boolean = false
+) {
+    fun relocalize(strings: AppStrings): WebApkEntry {
+        return copy(
+            label = if (isDemoEntry) strings.get(R.string.demo_webapk_label, "demo_webapk_label") else label,
+            riskReasons = canonicalReasons.map { strings.localizePushReason(it) }
+        )
+    }
+}
 
 data class ForegroundPopupEvent(
     val packageName: String,
@@ -153,8 +572,22 @@ data class ForegroundPopupEvent(
     val className: String?,
     val timestampEpochMs: Long,
     val riskScore: Int,
-    val riskBadges: List<String>
-)
+    val riskBadges: List<String>,
+    val hasBlankOrInvisibleLabel: Boolean = false,
+    val canonicalBadges: List<String> = riskBadges
+) {
+    fun relocalize(strings: AppStrings): ForegroundPopupEvent {
+        val label = if (hasBlankOrInvisibleLabel) {
+            strings.get(R.string.adware_unnamed_apk_format, "adware_unnamed_apk_format", packageName)
+        } else {
+            appLabel
+        }
+        return copy(
+            appLabel = label,
+            riskBadges = canonicalBadges.map { strings.localizeAdwareReason(it) }
+        )
+    }
+}
 
 data class AdwareSuspectEntry(
     val packageName: String,
@@ -168,8 +601,50 @@ data class AdwareSuspectEntry(
     val installerPackage: String?,
     val riskScore: Int,
     val riskReasons: List<String>,
-    val apkSizeBytes: Long
-)
+    val apkSizeBytes: Long,
+    val hasOverlayPermissionGranted: Boolean = canDrawOverlays,
+    val canonicalReasons: List<String> = riskReasons
+) {
+    fun relocalize(strings: AppStrings): AdwareSuspectEntry {
+        val localizedLabel = if (hasBlankOrInvisibleLabel) {
+            strings.get(R.string.adware_unnamed_apk_format, "adware_unnamed_apk_format", packageName)
+        } else {
+            displayLabel
+        }
+        val rebuiltReasons = if (canonicalReasons.isNotEmpty()) {
+            canonicalReasons.map { strings.localizeAdwareReason(it) }
+        } else {
+            buildList {
+                if (hasBlankOrInvisibleLabel) {
+                    add(strings.get(R.string.adware_reason_blank_label, "adware_reason_blank_label"))
+                }
+                if (!hasLauncherIcon) {
+                    add(strings.get(R.string.adware_reason_no_launcher, "adware_reason_no_launcher"))
+                }
+                if (canDrawOverlays) {
+                    if (hasOverlayPermissionGranted) {
+                        add(strings.get(R.string.adware_reason_overlay_active, "adware_reason_overlay_active"))
+                    } else {
+                        add(strings.get(R.string.adware_reason_overlay_requested, "adware_reason_overlay_requested"))
+                    }
+                }
+                if (usesFullScreenIntent) {
+                    add(strings.get(R.string.adware_reason_fullscreen_intent, "adware_reason_fullscreen_intent"))
+                }
+                if (isDeviceAdmin) {
+                    add(strings.get(R.string.adware_reason_device_admin, "adware_reason_device_admin"))
+                }
+                if (isSideloaded) {
+                    add(strings.get(R.string.adware_reason_sideloaded, "adware_reason_sideloaded"))
+                }
+            }
+        }
+        return copy(
+            displayLabel = localizedLabel,
+            riskReasons = rebuiltReasons
+        )
+    }
+}
 
 data class ApkArchiveMeta(
     val packageName: String,
@@ -203,53 +678,67 @@ data class CleanupItem(
     val duplicateGroupId: String? = null,
     val associatedPackage: String? = null,
     val sha256Hex: String? = null,
-    val safetyReason: String = defaultSafetyReason(category, badge, checkedByDefault)
+    val safetyReason: String = defaultSafetyReason(category, badge, checkedByDefault),
+    val localizationSpec: CleanupItemSpec? = null
 ) {
+    fun relocalize(strings: AppStrings): CleanupItem {
+        val spec = localizationSpec
+        if (spec != null) {
+            val rendered = spec.render(strings)
+            return copy(
+                title = rendered.title,
+                subtitle = rendered.subtitle,
+                badge = rendered.badge,
+                safetyReason = rendered.safetyReason
+            )
+        }
+        return copy(
+            safetyReason = strings.safetyReason(category, badge, checkedByDefault)
+        )
+    }
+
     companion object {
+        fun fromSpec(
+            id: String,
+            path: String,
+            category: CleanupCategory,
+            sizeBytes: Long,
+            lastModifiedEpochMs: Long,
+            spec: CleanupItemSpec,
+            strings: AppStrings = AppStrings.DefaultEnglish,
+            isDirectory: Boolean = false,
+            checkedByDefault: Boolean = true,
+            duplicateGroupId: String? = null,
+            associatedPackage: String? = null,
+            sha256Hex: String? = null
+        ): CleanupItem {
+            val rendered = spec.render(strings)
+            return CleanupItem(
+                id = id,
+                path = path,
+                title = rendered.title,
+                subtitle = rendered.subtitle,
+                category = category,
+                sizeBytes = sizeBytes,
+                lastModifiedEpochMs = lastModifiedEpochMs,
+                isDirectory = isDirectory,
+                checkedByDefault = checkedByDefault,
+                badge = rendered.badge,
+                duplicateGroupId = duplicateGroupId,
+                associatedPackage = associatedPackage,
+                sha256Hex = sha256Hex,
+                safetyReason = rendered.safetyReason,
+                localizationSpec = spec
+            )
+        }
+
         fun defaultSafetyReason(
             category: CleanupCategory,
             badge: String?,
-            checkedByDefault: Boolean
+            checkedByDefault: Boolean,
+            strings: AppStrings = AppStrings.DefaultEnglish
         ): String {
-            val b = badge.orEmpty().lowercase()
-            return when (category) {
-                CleanupCategory.ORPHANED_APKS -> if (checkedByDefault) {
-                    "App is already installed; trashing the downloaded installer file will not affect the installed app."
-                } else {
-                    "Standalone uninstalled package — kept unchecked so you can verify before trashing."
-                }
-                CleanupCategory.EXPENDABLE_JUNK -> when {
-                    b.contains("trashed") -> "Expired MediaStore .trashed orphan (>30 days) that failed automatic OS cleanup."
-                    b.contains("thumbnail") -> "Gallery thumbnail cache — Android regenerates active thumbnails automatically."
-                    else -> "Temporary log or crash dump not required for normal app data or logins."
-                }
-                CleanupCategory.APP_CORPSES ->
-                    "Owning package is no longer installed on this phone; moves to .ClearMyTrash first for 1-tap restore."
-                CleanupCategory.EMPTY_FOLDERS ->
-                    "Contains zero files across all nested subdirectories and lies outside protected system roots."
-                CleanupCategory.EXACT_DUPLICATES -> if (!checkedByDefault) {
-                    "Oldest original file — kept unchecked automatically so at least one copy always remains."
-                } else {
-                    "Bit-for-bit full SHA-256 duplicate of your preserved original file."
-                }
-                CleanupCategory.SIMILAR_BURSTS -> if (!checkedByDefault) {
-                    "Sharpest photo in this camera burst — kept unchecked automatically."
-                } else {
-                    "Softer burst frame; the sharpest shot in this cluster remains untouched."
-                }
-                CleanupCategory.BLURRY_PHOTOS ->
-                    "Low 2D Laplacian focus score — kept unchecked so you can review before quarantining."
-                CleanupCategory.MESSAGING_MEDIA -> when {
-                    b.contains("sent") -> "Redundant Sent/ copy; your original capture in DCIM/Camera stays untouched."
-                    b.contains("statuses") -> "Ephemeral 24-hour .Statuses story cache; never touches personal received photos."
-                    b.contains("sticker") -> "Cached sticker/GIF pack assets; chats stay intact."
-                    else -> "Opt-in chat media — kept unchecked so you can review voice notes or videos first."
-                }
-                CleanupCategory.SCREENSHOTS ->
-                    "Opt-in aged capture or screen recording — kept unchecked for manual review."
-                CleanupCategory.LARGE_VIDEOS ->
-                    "Opt-in 100 MB+ video — kept unchecked and moves to .ClearMyTrash if selected."
-            }
+            return strings.safetyReason(category, badge, checkedByDefault)
         }
     }
 }
@@ -260,8 +749,28 @@ data class SpaceNode(
     val sizeBytes: Long,
     val isDirectory: Boolean,
     val itemCount: Int,
-    val children: List<SpaceNode> = emptyList()
-)
+    val children: List<SpaceNode> = emptyList(),
+    val isStorageRoot: Boolean = false,
+    val aggregatedTailCount: Int? = null,
+    val isDemoMusicNode: Boolean = false
+) {
+    fun relocalize(strings: AppStrings): SpaceNode {
+        val updatedName = when {
+            isStorageRoot -> strings.get(R.string.lens_root_internal_storage, "lens_root_internal_storage")
+            aggregatedTailCount != null -> strings.get(
+                R.string.lens_smaller_items_format,
+                "lens_smaller_items_format",
+                aggregatedTailCount
+            )
+            isDemoMusicNode -> strings.get(R.string.lens_demo_music_podcasts, "lens_demo_music_podcasts")
+            else -> name
+        }
+        return copy(
+            name = updatedName,
+            children = children.map { it.relocalize(strings) }
+        )
+    }
+}
 
 data class InstalledAppEntry(
     val packageName: String,
@@ -288,8 +797,25 @@ data class QuarantineEntry(
     val categoryName: String,
     val sizeBytes: Long,
     val quarantinedAtEpochMs: Long,
-    val isDirectory: Boolean
-)
+    val isDirectory: Boolean,
+    val categoryKey: String? = null,
+    val squeezeOriginalFileName: String? = null,
+    val leftoverAppLabel: String? = null
+) {
+    fun relocalize(strings: AppStrings): QuarantineEntry {
+        val localizedTitle = when {
+            !squeezeOriginalFileName.isNullOrBlank() ->
+                strings.get(R.string.squeezer_original_title_format, "squeezer_original_title_format", squeezeOriginalFileName)
+            !leftoverAppLabel.isNullOrBlank() ->
+                strings.get(R.string.item_title_leftover_media_format, "item_title_leftover_media_format", leftoverAppLabel)
+            else -> title
+        }
+        return copy(
+            title = localizedTitle,
+            categoryName = strings.localizePersistedCategoryName(categoryName, categoryKey)
+        )
+    }
+}
 
 data class StorageOverview(
     val totalBytes: Long,
@@ -303,7 +829,8 @@ data class StorageOverview(
 data class ScanProgress(
     val stageTitle: String,
     val currentPath: String,
-    val fraction: Float
+    val fraction: Float,
+    val stageKey: String? = null
 )
 
 data class ScanSnapshot(

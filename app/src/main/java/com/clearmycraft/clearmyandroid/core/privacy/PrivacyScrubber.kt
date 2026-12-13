@@ -5,7 +5,7 @@ import java.io.File
 
 /**
  * Pure-Kotlin offline image metadata scrubber.
- * Losslessly strips EXIF, GPS coordinates, camera serials, device model, Adobe XMP, IPTC,
+ * Losslessly strips EXIF, GPS coordinates, camera serials, device model, XMP, IPTC,
  * and textual comment chunks from JPEG, PNG, and WebP containers without re-encoding pixels.
  */
 object PrivacyScrubber {
@@ -159,7 +159,7 @@ object PrivacyScrubber {
             val totalSegmentBytes = (pos + segLen) - markerStart
 
             val shouldStrip = when (marker) {
-                0xE1 -> { // APP1: EXIF / TIFF / GPS or Adobe XMP
+                0xE1 -> { // APP1: EXIF / TIFF / GPS or XMP
                     if (payloadLen >= 6 && bytes.decodeAscii(payloadStart, 4) == "Exif") {
                         hasExif = true
                         fields += "EXIF Header"
@@ -168,7 +168,7 @@ object PrivacyScrubber {
                         fields.addAll(tiffTags.second)
                     } else if (payloadLen >= 28 && bytes.decodeAscii(payloadStart, 28).startsWith("http://ns.adobe.com/xap/")) {
                         hasXmpOrIptc = true
-                        fields += "Adobe XMP Metadata"
+                        fields += "XMP Container Metadata"
                     } else {
                         hasExif = true
                         fields += "APP1 Metadata"
@@ -179,7 +179,7 @@ object PrivacyScrubber {
                     fields += "APP12 Device Info"
                     true
                 }
-                0xED -> { // APP13 Photoshop / IPTC
+                0xED -> { // APP13 IPTC
                     hasXmpOrIptc = true
                     fields += "IPTC Author & Location"
                     true

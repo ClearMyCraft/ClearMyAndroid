@@ -3,6 +3,7 @@ package com.clearmycraft.clearmyandroid.core.shield
 import com.clearmycraft.clearmyandroid.core.model.PushRiskSeverity
 import com.clearmycraft.clearmyandroid.core.model.PushSiteAuditRecord
 import com.clearmycraft.clearmyandroid.core.util.MiniJson
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 
 /**
@@ -32,11 +33,19 @@ class PushAuditStore(
         persistConfigLocked()
     }
 
-    fun listRecords( availableUnsubscribeIds: Set<String> = emptySet() ): List<PushSiteAuditRecord> = synchronized(lock) {
+    fun listRecords(
+        availableUnsubscribeIds: Set<String> = emptySet(),
+        strings: AppStrings = AppStrings.DefaultEnglish
+    ): List<PushSiteAuditRecord> = synchronized(lock) {
         loadRecordsLocked()
         records.values
             .map { rec ->
-                if (rec.id in availableUnsubscribeIds) rec.copy(hasNativeUnsubscribe = true) else rec
+                val withUnsub = if (rec.id in availableUnsubscribeIds) {
+                    rec.copy(hasNativeUnsubscribe = true)
+                } else {
+                    rec
+                }
+                withUnsub.relocalize(strings)
             }
             .sortedWith(
                 compareByDescending<PushSiteAuditRecord> { it.riskScore }
@@ -52,7 +61,8 @@ class PushAuditStore(
         subText: String?,
         title: String?,
         bodyText: String?,
-        hasNativeUnsubscribe: Boolean = false
+        hasNativeUnsubscribe: Boolean = false,
+        strings: AppStrings = AppStrings.DefaultEnglish
     ): Pair<PushSiteAuditRecord, Boolean>? = synchronized(lock) {
         loadRecordsLocked()
         reloadConfigLocked()
@@ -75,7 +85,8 @@ class PushAuditStore(
             domain = domain,
             title = title.orEmpty(),
             bodyText = bodyText.orEmpty(),
-            totalPushCount = priorCount + 1
+            totalPushCount = priorCount + 1,
+            strings = strings
         )
 
         val shouldAutoSilence = (existing?.isAutoMuted == true) ||
@@ -87,7 +98,9 @@ class PushAuditStore(
             mergedScore >= 30 -> PushRiskSeverity.SUSPICIOUS_SPAM
             else -> PushRiskSeverity.NORMAL_SITE
         }
-        val mergedReasons = ((existing?.reasons.orEmpty()) + verdict.reasons).distinct().take(4)
+        val mergedCanonicalReasons = ((existing?.canonicalReasons.orEmpty()) + verdict.canonicalReasons)
+            .distinct()
+            .take(4)
 
         val updated = PushSiteAuditRecord(
             id = id,
@@ -99,12 +112,13 @@ class PushAuditStore(
             blockedCount = (existing?.blockedCount ?: 0) + if (shouldAutoSilence) 1 else 0,
             riskScore = mergedScore,
             severity = mergedSeverity,
-            reasons = mergedReasons,
+            reasons = mergedCanonicalReasons.map { strings.localizePushReason(it) },
             lastTitle = title?.trim().orEmpty().ifBlank { existing?.lastTitle ?: domain },
             lastBody = bodyText?.trim().orEmpty().ifBlank { existing?.lastBody.orEmpty() },
             lastSeenEpochMs = clockMs(),
             isAutoMuted = existing?.isAutoMuted ?: (verdict.severity == PushRiskSeverity.CRITICAL_SCAREWARE && autoSilenceScareware),
-            hasNativeUnsubscribe = hasNativeUnsubscribe || (existing?.hasNativeUnsubscribe == true)
+            hasNativeUnsubscribe = hasNativeUnsubscribe || (existing?.hasNativeUnsubscribe == true),
+            canonicalReasons = mergedCanonicalReasons
         )
 
         records[id] = updated
@@ -173,7 +187,7 @@ class PushAuditStore(
                         else -> PushRiskSeverity.NORMAL_SITE
                     }
                 }
-                val reasons = map["reasons"]
+                val canonicalReasons = map["reasons"]
                     ?.split("||")
                     ?.map { it.trim() }
                     ?.filter { it.isNotBlank() }
@@ -188,12 +202,13 @@ class PushAuditStore(
                     blockedCount = map["blockedCount"]?.toIntOrNull() ?: 0,
                     riskScore = score,
                     severity = severity,
-                    reasons = reasons,
+                    reasons = canonicalReasons,
                     lastTitle = map["lastTitle"].orEmpty(),
                     lastBody = map["lastBody"].orEmpty(),
                     lastSeenEpochMs = map["lastSeenEpochMs"]?.toLongOrNull() ?: 0L,
                     isAutoMuted = map["isAutoMuted"]?.toBooleanStrictOrNull() ?: false,
-                    hasNativeUnsubscribe = map["hasNativeUnsubscribe"]?.toBooleanStrictOrNull() ?: false
+                    hasNativeUnsubscribe = map["hasNativeUnsubscribe"]?.toBooleanStrictOrNull() ?: false,
+                    canonicalReasons = canonicalReasons
                 )
             }
         }
@@ -213,7 +228,7 @@ class PushAuditStore(
                     "blockedCount" to r.blockedCount,
                     "riskScore" to r.riskScore,
                     "severity" to r.severity.name,
-                    "reasons" to r.reasons.joinToString("||"),
+                    "reasons" to r.canonicalReasons.joinToString("||"),
                     "lastTitle" to r.lastTitle,
                     "lastBody" to r.lastBody,
                     "lastSeenEpochMs" to r.lastSeenEpochMs,

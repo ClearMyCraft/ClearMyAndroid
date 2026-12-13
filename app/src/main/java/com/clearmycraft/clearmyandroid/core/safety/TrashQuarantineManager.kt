@@ -3,6 +3,7 @@ package com.clearmycraft.clearmyandroid.core.safety
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
 import com.clearmycraft.clearmyandroid.core.model.QuarantineEntry
 import com.clearmycraft.clearmyandroid.core.util.MiniJson
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 import java.util.UUID
 
@@ -25,13 +26,20 @@ class TrashQuarantineManager(
         payloadsDir.mkdirs()
     }
 
-    fun listEntries(): List<QuarantineEntry> = synchronized(lock) {
-        readManifestLocked().sortedByDescending { it.quarantinedAtEpochMs }
+    fun listEntries(strings: AppStrings = AppStrings.DefaultEnglish): List<QuarantineEntry> = synchronized(lock) {
+        readManifestLocked()
+            .map { it.relocalize(strings) }
+            .sortedByDescending { it.quarantinedAtEpochMs }
     }
 
     fun totalQuarantinedBytes(): Long = listEntries().sumOf { it.sizeBytes }
 
-    fun quarantine(item: CleanupItem): Result<QuarantineEntry> = synchronized(lock) {
+    fun quarantine(
+        item: CleanupItem,
+        categoryKeyOverride: String? = null,
+        squeezeOriginalFileName: String? = null,
+        strings: AppStrings = AppStrings.DefaultEnglish
+    ): Result<QuarantineEntry> = synchronized(lock) {
         runCatching {
             val source = File(item.path)
             require(source.exists()) { "Source path no longer exists: ${item.path}" }
@@ -47,16 +55,20 @@ class TrashQuarantineManager(
 
             moveFileOrDirectory(source, destination)
 
+            val catKey = categoryKeyOverride ?: item.category.name
             val entry = QuarantineEntry(
                 id = entryId,
                 quarantinedFileName = quarantinedFileName,
                 originalPath = source.absolutePath,
                 title = item.title,
-                categoryName = item.category.title,
+                categoryName = strings.localizePersistedCategoryName(item.category.title, catKey),
                 sizeBytes = if (item.sizeBytes > 0L) item.sizeBytes else computedSize,
                 quarantinedAtEpochMs = clockMs(),
-                isDirectory = isDir
-            )
+                isDirectory = isDir,
+                categoryKey = catKey,
+                squeezeOriginalFileName = squeezeOriginalFileName
+            ).relocalize(strings)
+
             val current = readManifestLocked().toMutableList()
             current.add(entry)
             writeManifestLocked(current)
@@ -153,7 +165,10 @@ class TrashQuarantineManager(
                     categoryName = map["categoryName"] ?: "Quarantined",
                     sizeBytes = map["sizeBytes"]?.toLongOrNull() ?: 0L,
                     quarantinedAtEpochMs = map["quarantinedAtEpochMs"]?.toLongOrNull() ?: 0L,
-                    isDirectory = map["isDirectory"]?.toBooleanStrictOrNull() ?: false
+                    isDirectory = map["isDirectory"]?.toBooleanStrictOrNull() ?: false,
+                    categoryKey = map["categoryKey"]?.takeIf { it.isNotBlank() },
+                    squeezeOriginalFileName = map["squeezeOriginalFileName"]?.takeIf { it.isNotBlank() },
+                    leftoverAppLabel = map["leftoverAppLabel"]?.takeIf { it.isNotBlank() }
                 )
             }
         }.getOrDefault(emptyList())
@@ -171,7 +186,10 @@ class TrashQuarantineManager(
                     "categoryName" to e.categoryName,
                     "sizeBytes" to e.sizeBytes,
                     "quarantinedAtEpochMs" to e.quarantinedAtEpochMs,
-                    "isDirectory" to e.isDirectory
+                    "isDirectory" to e.isDirectory,
+                    "categoryKey" to (e.categoryKey ?: ""),
+                    "squeezeOriginalFileName" to (e.squeezeOriginalFileName ?: ""),
+                    "leftoverAppLabel" to (e.leftoverAppLabel ?: "")
                 )
             }
         )

@@ -4,9 +4,12 @@ import com.clearmycraft.clearmyandroid.core.model.ApkArchiveMeta
 import com.clearmycraft.clearmyandroid.core.model.ApkInstallStatus
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.CleanupItemSpec
 import com.clearmycraft.clearmyandroid.core.model.InstalledPackageMeta
+import com.clearmycraft.clearmyandroid.core.model.JunkFileKind
 import com.clearmycraft.clearmyandroid.core.safety.ExclusionStore
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 
 fun interface ApkMetadataReader {
@@ -20,7 +23,8 @@ fun interface InstalledPackagesProvider {
 class SmartCareScanner(
     private val apkMetadataReader: ApkMetadataReader = ApkMetadataReader { null },
     private val installedPackagesProvider: InstalledPackagesProvider = InstalledPackagesProvider { emptyMap() },
-    private val exclusionStore: ExclusionStore? = null
+    private val exclusionStore: ExclusionStore? = null,
+    private val strings: AppStrings = AppStrings.DefaultEnglish
 ) {
 
     fun scan(storageRoot: File): List<CleanupItem> {
@@ -75,17 +79,21 @@ class SmartCareScanner(
             val versionNote = archiveMeta?.versionName?.let { "v$it" } ?: ext.uppercase()
             val relPath = ByteFormatter.shortenPath(file.absolutePath, storageRoot.absolutePath)
 
-            items += CleanupItem(
+            items += CleanupItem.fromSpec(
                 id = "apk:${file.absolutePath}",
                 path = file.absolutePath,
-                title = "$displayLabel ($versionNote)",
-                subtitle = "$relPath · ${status.label}",
                 category = CleanupCategory.ORPHANED_APKS,
                 sizeBytes = file.length(),
                 lastModifiedEpochMs = file.lastModified(),
+                spec = CleanupItemSpec.ApkInstaller(
+                    displayLabel = displayLabel,
+                    versionNote = versionNote,
+                    relPath = relPath,
+                    status = status
+                ),
+                strings = strings,
                 isDirectory = false,
                 checkedByDefault = checkedByDefault,
-                badge = status.label,
                 associatedPackage = archiveMeta?.packageName
             )
         }
@@ -107,17 +115,20 @@ class SmartCareScanner(
                 val totalBytes = files.sumOf { it.length() }
                 if (totalBytes > 0L) {
                     val rel = ByteFormatter.shortenPath(thumbDir.absolutePath, storageRoot.absolutePath)
-                    items += CleanupItem(
+                    items += CleanupItem.fromSpec(
                         id = "junk-dir:${thumbDir.absolutePath}",
                         path = thumbDir.absolutePath,
-                        title = "${thumbDir.parentFile?.name ?: "Media"} Thumbnail Cache",
-                        subtitle = "$rel · ${files.size} cached thumbnails",
                         category = CleanupCategory.EXPENDABLE_JUNK,
                         sizeBytes = totalBytes,
                         lastModifiedEpochMs = thumbDir.lastModified(),
+                        spec = CleanupItemSpec.ThumbnailCache(
+                            parentName = thumbDir.parentFile?.name,
+                            relPath = rel,
+                            fileCount = files.size
+                        ),
+                        strings = strings,
                         isDirectory = true,
-                        checkedByDefault = true,
-                        badge = "Thumbnail Cache"
+                        checkedByDefault = true
                     )
                 }
             }
@@ -139,23 +150,26 @@ class SmartCareScanner(
 
             if ((isJunkExt || isCrashDump) && file.length() > 0L) {
                 val rel = ByteFormatter.shortenPath(file.absolutePath, storageRoot.absolutePath)
-                val badge = when {
-                    isCrashDump -> "Crash Dump"
-                    ext == "log" -> "Log File"
-                    ext == "bak" || ext == "old" -> "Backup Remnant"
-                    else -> "Temp File"
+                val kind = when {
+                    isCrashDump -> JunkFileKind.CRASH_DUMP
+                    ext == "log" -> JunkFileKind.LOG_FILE
+                    ext == "bak" || ext == "old" -> JunkFileKind.BACKUP_REMNANT
+                    else -> JunkFileKind.TEMP_FILE
                 }
-                items += CleanupItem(
+                items += CleanupItem.fromSpec(
                     id = "junk:${file.absolutePath}",
                     path = file.absolutePath,
-                    title = file.name,
-                    subtitle = rel,
                     category = CleanupCategory.EXPENDABLE_JUNK,
                     sizeBytes = file.length(),
                     lastModifiedEpochMs = file.lastModified(),
+                    spec = CleanupItemSpec.JunkFile(
+                        fileName = file.name,
+                        relPath = rel,
+                        kind = kind
+                    ),
+                    strings = strings,
                     isDirectory = false,
-                    checkedByDefault = true,
-                    badge = badge
+                    checkedByDefault = true
                 )
             }
         }
@@ -172,7 +186,6 @@ class SmartCareScanner(
         if (!storageRoot.exists() || !storageRoot.isDirectory) return emptyList()
         val emptyRoots = mutableListOf<Pair<File, Int>>()
 
-        // Returns pair(isCompletelyEmpty, nestedEmptyCount)
         fun evaluateBottomUp(dir: File, depth: Int): Pair<Boolean, Int> {
             if (depth > 6) return false to 0
             if (isProtectedDirectory(storageRoot, dir) || isExcluded(dir.absolutePath)) {
@@ -213,18 +226,20 @@ class SmartCareScanner(
             .distinctBy { it.first.absolutePath }
             .map { (dir, count) ->
                 val rel = ByteFormatter.shortenPath(dir.absolutePath, storageRoot.absolutePath)
-                val note = if (count > 1) "$count nested empty folders" else "Empty directory"
-                CleanupItem(
+                CleanupItem.fromSpec(
                     id = "empty:${dir.absolutePath}",
                     path = dir.absolutePath,
-                    title = dir.name,
-                    subtitle = "$rel · $note",
                     category = CleanupCategory.EMPTY_FOLDERS,
                     sizeBytes = 4096L * count.coerceAtLeast(1),
                     lastModifiedEpochMs = dir.lastModified(),
+                    spec = CleanupItemSpec.EmptyFolder(
+                        dirName = dir.name,
+                        relPath = rel,
+                        nestedCount = count
+                    ),
+                    strings = strings,
                     isDirectory = true,
-                    checkedByDefault = true,
-                    badge = if (count > 1) "$count Empty Dirs" else "Empty Folder"
+                    checkedByDefault = true
                 )
             }
             .sortedBy { it.path }

@@ -1,5 +1,6 @@
 package com.clearmycraft.clearmyandroid
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -8,6 +9,9 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import com.clearmycraft.clearmyandroid.core.platform.AndroidPlatformAdapters
+import com.clearmycraft.clearmyandroid.localization.AppLocalizer
+import com.clearmycraft.clearmyandroid.localization.AppStrings
+import com.clearmycraft.clearmyandroid.localization.LocaleStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -19,8 +23,22 @@ import kotlinx.coroutines.withContext
  */
 class ShareCleanActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        val selected = runCatching {
+            LocaleStore(AndroidPlatformAdapters.localeConfigFile(newBase)).read()
+        }.getOrNull()
+        val wrapped = if (selected != null) {
+            runCatching { AppLocalizer.wrapContext(newBase, selected).first }.getOrDefault(newBase)
+        } else {
+            newBase
+        }
+        super.attachBaseContext(wrapped)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val strings = AppStrings.fromContext(this)
 
         if (intent?.action != Intent.ACTION_SEND) {
             finish()
@@ -29,7 +47,11 @@ class ShareCleanActivity : ComponentActivity() {
 
         val incomingUri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         if (incomingUri == null) {
-            Toast.makeText(this, "No image found to scrub.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                strings.get(R.string.share_clean_no_image, "share_clean_no_image"),
+                Toast.LENGTH_SHORT
+            ).show()
             finish()
             return
         }
@@ -38,7 +60,8 @@ class ShareCleanActivity : ComponentActivity() {
             val outcome = withContext(Dispatchers.IO) {
                 AndroidPlatformAdapters.scrubImageUriToShareIntent(
                     context = this@ShareCleanActivity,
-                    sourceUri = incomingUri
+                    sourceUri = incomingUri,
+                    strings = strings
                 )
             }
             outcome.fold(
@@ -47,9 +70,12 @@ class ShareCleanActivity : ComponentActivity() {
                     startActivity(chooserIntent)
                 },
                 onFailure = { err ->
+                    val reason = err.message
+                        ?.takeIf { it.isNotBlank() }
+                        ?: strings.get(R.string.share_clean_unsupported_format, "share_clean_unsupported_format")
                     Toast.makeText(
                         this@ShareCleanActivity,
-                        "Could not strip metadata: ${err.message ?: "unsupported format"}",
+                        strings.get(R.string.share_clean_error_format, "share_clean_error_format", reason),
                         Toast.LENGTH_LONG
                     ).show()
                 }

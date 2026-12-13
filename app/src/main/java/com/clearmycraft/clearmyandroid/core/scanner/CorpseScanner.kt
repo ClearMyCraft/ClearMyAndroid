@@ -2,8 +2,10 @@ package com.clearmycraft.clearmyandroid.core.scanner
 
 import com.clearmycraft.clearmyandroid.core.model.CleanupCategory
 import com.clearmycraft.clearmyandroid.core.model.CleanupItem
+import com.clearmycraft.clearmyandroid.core.model.CleanupItemSpec
 import com.clearmycraft.clearmyandroid.core.safety.ExclusionStore
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 
 /**
@@ -14,7 +16,8 @@ import java.io.File
  */
 class CorpseScanner(
     private val installedPackagesProvider: InstalledPackagesProvider,
-    private val exclusionStore: ExclusionStore? = null
+    private val exclusionStore: ExclusionStore? = null,
+    private val strings: AppStrings = AppStrings.DefaultEnglish
 ) {
 
     data class KnownAppSignature(
@@ -45,17 +48,21 @@ class CorpseScanner(
                 if (size > 0L && seenPaths.add(pkgDir.absolutePath)) {
                     val label = KNOWN_PACKAGE_LABELS[pkgLower] ?: humanizePackage(pkgName)
                     val rel = ByteFormatter.shortenPath(pkgDir.absolutePath, storageRoot.absolutePath)
-                    corpses += CleanupItem(
+                    corpses += CleanupItem.fromSpec(
                         id = "corpse:${pkgDir.absolutePath}",
                         path = pkgDir.absolutePath,
-                        title = "$label Leftover Media",
-                        subtitle = "$rel · $count orphaned files ($pkgName uninstalled)",
                         category = CleanupCategory.APP_CORPSES,
                         sizeBytes = size,
                         lastModifiedEpochMs = pkgDir.lastModified(),
+                        spec = CleanupItemSpec.MediaCorpse(
+                            appLabel = label,
+                            relPath = rel,
+                            fileCount = count,
+                            packageName = pkgName
+                        ),
+                        strings = strings,
                         isDirectory = true,
                         checkedByDefault = true,
-                        badge = "Verified Corpse",
                         associatedPackage = pkgLower
                     )
                 }
@@ -99,17 +106,22 @@ class CorpseScanner(
                         if (size > 0L && seenPaths.add(candidateDir.absolutePath)) {
                             val display = matchedSig?.displayName ?: humanizePackage(folderName)
                             val rel = ByteFormatter.shortenPath(candidateDir.absolutePath, storageRoot.absolutePath)
-                            corpses += CleanupItem(
+                            corpses += CleanupItem.fromSpec(
                                 id = "corpse:${candidateDir.absolutePath}",
                                 path = candidateDir.absolutePath,
-                                title = "$display Leftovers",
-                                subtitle = "$rel · $count leftover files (${primaryPkg} not installed)",
                                 category = CleanupCategory.APP_CORPSES,
                                 sizeBytes = size,
                                 lastModifiedEpochMs = candidateDir.lastModified(),
+                                spec = CleanupItemSpec.VendorFolderCorpse(
+                                    displayLabel = display,
+                                    relPath = rel,
+                                    fileCount = count,
+                                    primaryPkg = primaryPkg,
+                                    isVerifiedReverseDomain = isReverseDomainFolder
+                                ),
+                                strings = strings,
                                 isDirectory = true,
                                 checkedByDefault = isReverseDomainFolder,
-                                badge = if (isReverseDomainFolder) "Verified Corpse" else "Uninstalled App Folder",
                                 associatedPackage = primaryPkg
                             )
                         }

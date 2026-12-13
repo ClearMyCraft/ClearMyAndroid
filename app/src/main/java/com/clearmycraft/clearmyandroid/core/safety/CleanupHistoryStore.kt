@@ -1,7 +1,9 @@
 package com.clearmycraft.clearmyandroid.core.safety
 
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
 import com.clearmycraft.clearmyandroid.core.util.MiniJson
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -12,16 +14,39 @@ data class CleanedHistoryItem(
     val quarantineId: String,
     val originalPath: String,
     val title: String,
-    val sizeBytes: Long
-)
+    val sizeBytes: Long,
+    val leftoverAppLabel: String? = null
+) {
+    fun relocalize(strings: AppStrings): CleanedHistoryItem {
+        return if (!leftoverAppLabel.isNullOrBlank()) {
+            copy(
+                title = strings.get(
+                    R.string.item_title_leftover_media_format,
+                    "item_title_leftover_media_format",
+                    leftoverAppLabel
+                )
+            )
+        } else {
+            this
+        }
+    }
+}
 
 data class CleanupSessionRecord(
     val sessionId: String,
     val timestampEpochMs: Long,
     val sectionTitle: String,
     val totalBytes: Long,
-    val items: List<CleanedHistoryItem>
-)
+    val items: List<CleanedHistoryItem>,
+    val sectionKey: String? = null
+) {
+    fun relocalize(strings: AppStrings): CleanupSessionRecord {
+        return copy(
+            sectionTitle = strings.localizePersistedSectionTitle(sectionTitle, sectionKey),
+            items = items.map { it.relocalize(strings) }
+        )
+    }
+}
 
 /**
  * Persistent Cleanup History Store recording every quarantine session with exact file paths,
@@ -31,8 +56,10 @@ class CleanupHistoryStore(private val backingFile: File) {
 
     private val lock = Any()
 
-    fun listSessions(): List<CleanupSessionRecord> = synchronized(lock) {
-        readLocked().sortedByDescending { it.timestampEpochMs }
+    fun listSessions(strings: AppStrings = AppStrings.DefaultEnglish): List<CleanupSessionRecord> = synchronized(lock) {
+        readLocked()
+            .map { it.relocalize(strings) }
+            .sortedByDescending { it.timestampEpochMs }
     }
 
     fun recordSession(session: CleanupSessionRecord) = synchronized(lock) {
@@ -43,28 +70,36 @@ class CleanupHistoryStore(private val backingFile: File) {
 
     fun formatPlainTextLog(
         sessions: List<CleanupSessionRecord> = listSessions(),
-        activeQuarantineIds: Set<String> = emptySet()
+        activeQuarantineIds: Set<String> = emptySet(),
+        strings: AppStrings = AppStrings.DefaultEnglish
     ): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         val sb = StringBuilder()
-        sb.appendLine("ClearMyAndroid — Offline Cleanup Audit Log")
-        sb.appendLine("Network Policy: ZERO android.permission.INTERNET (100% On-Device)")
-        sb.appendLine("Sessions Recorded: ${sessions.size}")
+        sb.appendLine(strings.get(R.string.log_export_header_title, "log_export_header_title"))
+        sb.appendLine(strings.get(R.string.log_export_network_policy, "log_export_network_policy"))
+        sb.appendLine(strings.get(R.string.log_export_sessions_count_format, "log_export_sessions_count_format", sessions.size))
         sb.appendLine("================================================================")
         if (sessions.isEmpty()) {
-            sb.appendLine("No cleanup sessions recorded yet.")
+            sb.appendLine(strings.get(R.string.log_export_empty, "log_export_empty"))
             return sb.toString()
         }
 
-        for (session in sessions) {
+        for (rawSession in sessions) {
+            val session = rawSession.relocalize(strings)
             val restorableCount = session.items.count { it.quarantineId in activeQuarantineIds }
             sb.appendLine()
             sb.appendLine(
-                "[${fmt.format(Date(session.timestampEpochMs))}] ${session.sectionTitle} · " +
-                    "${session.items.size} items (${ByteFormatter.format(session.totalBytes)}) · " +
-                    "$restorableCount currently in .ClearMyTrash"
+                strings.get(
+                    R.string.log_export_session_line_format,
+                    "log_export_session_line_format",
+                    fmt.format(Date(session.timestampEpochMs)),
+                    session.sectionTitle,
+                    session.items.size,
+                    ByteFormatter.format(session.totalBytes),
+                    restorableCount
+                )
             )
             for (item in session.items) {
                 val status = if (item.quarantineId in activeQuarantineIds) "IN_TRASH" else "PURGED_OR_RESTORED"
@@ -100,7 +135,8 @@ class CleanupHistoryStore(private val backingFile: File) {
                     timestampEpochMs = map["timestampEpochMs"]?.toLongOrNull() ?: 0L,
                     sectionTitle = map["sectionTitle"] ?: "Smart Care",
                     totalBytes = map["totalBytes"]?.toLongOrNull() ?: parsedItems.sumOf { it.sizeBytes },
-                    items = parsedItems
+                    items = parsedItems,
+                    sectionKey = map["sectionKey"]?.takeIf { it.isNotBlank() }
                 )
             }
         }.getOrDefault(emptyList())
@@ -119,6 +155,7 @@ class CleanupHistoryStore(private val backingFile: File) {
                     "sessionId" to s.sessionId,
                     "timestampEpochMs" to s.timestampEpochMs,
                     "sectionTitle" to s.sectionTitle,
+                    "sectionKey" to (s.sectionKey ?: ""),
                     "totalBytes" to s.totalBytes,
                     "itemsEncoded" to itemsBlob
                 )

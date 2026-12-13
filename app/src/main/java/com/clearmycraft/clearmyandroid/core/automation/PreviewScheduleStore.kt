@@ -1,7 +1,9 @@
 package com.clearmycraft.clearmyandroid.core.automation
 
+import com.clearmycraft.clearmyandroid.R
 import com.clearmycraft.clearmyandroid.core.util.ByteFormatter
 import com.clearmycraft.clearmyandroid.core.util.MiniJson
+import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
 
 enum class ScanScheduleCadence(val label: String, val intervalMillis: Long) {
@@ -117,29 +119,32 @@ class PreviewScheduleStore(private val backingFile: File) {
         fun evaluateAlert(
             reclaimableBytes: Long,
             freeBytes: Long,
-            threshold: LowStorageThreshold
+            threshold: LowStorageThreshold,
+            strings: AppStrings = AppStrings.DefaultEnglish
         ): PreviewAlertDecision {
             val isLowStorage = freeBytes in 1L until threshold.thresholdBytes
             val hasReclaimable = reclaimableBytes >= MIN_WORTHWHILE_RECLAIM_BYTES
+            val formattedFree = ByteFormatter.format(freeBytes)
+            val formattedReclaim = ByteFormatter.format(reclaimableBytes)
 
             return when {
                 isLowStorage -> PreviewAlertDecision(
                     shouldNotify = true,
                     isLowStorageAlert = true,
-                    title = "Low Phone Storage: ${ByteFormatter.format(freeBytes)} free",
-                    message = "Preview scan found ${ByteFormatter.format(reclaimableBytes)} ready to review safely (nothing deleted automatically)."
+                    title = strings.get(R.string.notif_low_storage_title_format, "notif_low_storage_title_format", formattedFree),
+                    message = strings.get(R.string.notif_low_storage_body_format, "notif_low_storage_body_format", formattedReclaim)
                 )
                 hasReclaimable -> PreviewAlertDecision(
                     shouldNotify = true,
                     isLowStorageAlert = false,
-                    title = "Storage Preview: ${ByteFormatter.format(reclaimableBytes)} reclaimable",
-                    message = "${ByteFormatter.format(freeBytes)} free on device · Tap to inspect exact file paths."
+                    title = strings.get(R.string.notif_preview_title_format, "notif_preview_title_format", formattedReclaim),
+                    message = strings.get(R.string.notif_preview_body_format, "notif_preview_body_format", formattedFree)
                 )
                 else -> PreviewAlertDecision(
                     shouldNotify = false,
                     isLowStorageAlert = false,
-                    title = "Storage Healthy",
-                    message = "${ByteFormatter.format(freeBytes)} free."
+                    title = strings.get(R.string.notif_healthy_title, "notif_healthy_title"),
+                    message = strings.get(R.string.notif_healthy_body_format, "notif_healthy_body_format", formattedFree)
                 )
             }
         }
