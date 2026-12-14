@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -13,6 +14,58 @@ val appVersionName: String = System.getenv("APP_VERSION_NAME")
 val appVersionCode: Int = System.getenv("APP_VERSION_CODE")
     ?.toIntOrNull()
     ?: 3
+
+// Release signing comes only from secrets: environment variables (CI) or a local,
+// gitignored keystore.properties at the repository root. There is deliberately no
+// fallback key: a release build without credentials fails instead of being signed
+// with a key anyone could use. See keystore.properties.example.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+
+fun signingValue(envName: String, propertyName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile: File? = System.getenv("ANDROID_KEYSTORE_BASE64")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { encoded ->
+        layout.buildDirectory.file("tmp/signing/release.jks").get().asFile.apply {
+            parentFile.mkdirs()
+            writeBytes(Base64.getDecoder().decode(encoded.trim()))
+        }
+    }
+    ?: signingValue("ANDROID_KEYSTORE_FILE", "storeFile")?.let { rootProject.file(it) }
+val releaseStorePassword: String? = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias: String? = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword: String? = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
+
+val releaseSigningProblems: List<String> = buildList {
+    if (releaseStoreFile == null) {
+        add("keystore: set ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_FILE, or storeFile in keystore.properties")
+    } else if (releaseStoreFile?.isFile != true) {
+        add("keystore file not found: $releaseStoreFile")
+    }
+    if (releaseStorePassword == null) add("store password: ANDROID_KEYSTORE_PASSWORD or storePassword")
+    if (releaseKeyAlias == null) add("key alias: ANDROID_KEY_ALIAS or keyAlias")
+    if (releaseKeyPassword == null) add("key password: ANDROID_KEY_PASSWORD or keyPassword")
+}
+
+// Fail before any work starts when a release APK or bundle is requested without signing.
+// Debug builds and unit tests do not need credentials.
+gradle.taskGraph.whenReady {
+    val wantsSignedRelease = allTasks.any { task ->
+        task.project == project && task.name in setOf("packageRelease", "bundleRelease", "signReleaseBundle")
+    }
+    if (wantsSignedRelease && releaseSigningProblems.isNotEmpty()) {
+        throw GradleException(
+            "Release signing is not configured, so no release will be built.\n" +
+                releaseSigningProblems.joinToString("\n") { "  - missing $it" } +
+                "\nSee keystore.properties.example. Use assembleDebug for local testing."
+        )
+    }
+}
 
 android {
     namespace = "com.clearmycraft.clearmyandroid"
@@ -32,23 +85,12 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            val envKeystoreBase64 = System.getenv("ANDROID_KEYSTORE_BASE64")
-            if (!envKeystoreBase64.isNullOrBlank()) {
-                val decodedKeystore = layout.buildDirectory.file("tmp/signing/release.jks").get().asFile
-                decodedKeystore.parentFile.mkdirs()
-                decodedKeystore.writeBytes(Base64.getDecoder().decode(envKeystoreBase64.trim()))
-                storeFile = decodedKeystore
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
-            } else {
-                // Deterministic open-source community keystore fallback so release APKs are signed
-                // and installable out-of-the-box on any Android phone without unsigned-APK errors.
-                storeFile = file("keystore/community-release.jks")
-                storePassword = "REMOVED-LEAKED-PASSWORD"
-                keyAlias = "clearmyandroid"
-                keyPassword = "REMOVED-LEAKED-PASSWORD"
+        if (releaseSigningProblems.isEmpty()) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -57,7 +99,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            // Null when credentials are missing; the release tasks then fail (see below).
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
