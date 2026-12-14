@@ -11,7 +11,7 @@
 <p>
   <a href="https://github.com/ClearMyCraft/ClearMyAndroid/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ClearMyCraft/ClearMyAndroid/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
   <a href="https://github.com/ClearMyCraft/ClearMyAndroid/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ClearMyCraft/ClearMyAndroid?include_prereleases&sort=semver&style=flat-square&color=7c5cff"></a>
-  <img alt="Kotlin 2 · Android 8.0–15+" src="https://img.shields.io/badge/Kotlin%202-Android%208.0--15%2B-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+  <img alt="Kotlin 2 · Android 8.0–16" src="https://img.shields.io/badge/Kotlin%202-Android%208.0--16-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
   <img alt="Zero INTERNET Permission" src="https://img.shields.io/badge/privacy-zero%20INTERNET%20permission-10b981?style=flat-square">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square"></a>
 </p>
@@ -25,7 +25,7 @@
 
 </div>
 
-**ClearMyAndroid** is a free, open-source native Android phone cleaner, scam web-push & pop-up adware shield, perceptual photo declutterer, and Space Lens storage analyzer written in **Kotlin 2** and **Jetpack Compose** (~1.7 MB signed release APK for Android 8.0–15+).
+**ClearMyAndroid** is a free, open-source native Android phone cleaner, scam web-push & pop-up adware shield, perceptual photo declutterer, and Space Lens storage analyzer written in **Kotlin 2** and **Jetpack Compose** (~1.7 MB signed release APK for Android 8.0–16).
 
 It declares **zero `android.permission.INTERNET` permission** — enforced automatically by `ManifestPrivacyTest` on every CI build — so it cannot phone home, serve ads, or upload file metadata. Cleaned items move into a local **Trash Quarantine** (`.ClearMyTrash`) first with clear *"Why this is safe"* explanations and 1-tap restore.
 

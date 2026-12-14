@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- **Targets Android 16 (API 36)**, which Google Play requires for new apps and updates. The app already draws edge-to-edge, uses the predictive back API and does not lock orientation, so no behaviour changes were needed.
+
 ## [0.2.1] - 2026-12-13
 
 ### Added
