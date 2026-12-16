@@ -12,10 +12,10 @@ Thank you for helping keep **ClearMyAndroid** honest, fast, and provably offline
 
 1. Install **JDK 17** and **Android SDK Platform 36** (`platforms;android-36`, `build-tools;36.0.0`).
 2. Export `ANDROID_HOME` (do not commit `local.properties`).
-3. Run the unit test suite and build both debug and release APKs:
+3. Run the unit test suite and build a debug APK (release builds need a signing key, see `keystore.properties.example`):
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug assembleRelease
+./gradlew testDebugUnitTest assembleDebug
 ```
 
 ## Adding CorpseFinder App Signatures

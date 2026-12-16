@@ -10,9 +10,12 @@ local.properties
 captures/
 output-metadata.json
 
-# Keystores (except community debug/open-source fallback if explicitly tracked, keep private *.jks out)
+# Signing keys and their passwords never belong in this public repository
 *.keystore
-!app/keystore/community-release.jks
+*.jks
+*.p12
+*.pk8
+keystore.properties
 
 # macOS / OS
 .DS_Store
