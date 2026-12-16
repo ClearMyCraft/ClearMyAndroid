@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Security
+- **Removed the public fallback signing key.** Versions 0.1.0 to 0.2.1 and the nightly builds were signed with a keystore whose password was published in this repository, so anyone could sign an APK that Android would accept as an update. Releases are now signed only with a private key held in repository secrets, and a release build without one fails. Because the key changed, Android cannot install the next release over 0.2.1 or older: uninstall the old version first (export Cleanup History if you want to keep it).
+
 ## [0.2.1] - 2026-12-13
 
 ### Added

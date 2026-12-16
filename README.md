@@ -73,10 +73,12 @@ Download `ClearMyAndroid-<version>.apk` from [**GitHub Releases**](https://githu
 ```bash
 git clone https://github.com/ClearMyCraft/ClearMyAndroid.git
 cd ClearMyAndroid
-./gradlew testDebugUnitTest assembleDebug assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+./gradlew testDebugUnitTest assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 # Optional: launch straight into synthetic Demo Mode (zero disk writes)
-adb shell am start -n com.clearmycraft.clearmyandroid/.MainActivity --ez demo true
+adb shell am start -n com.clearmycraft.clearmyandroid.debug/com.clearmycraft.clearmyandroid.MainActivity --ez demo true
 ```
+
+Signed release builds (`assembleRelease`, `bundleRelease`) need your own keystore: copy [`keystore.properties.example`](keystore.properties.example) to `keystore.properties` (gitignored) or set the `ANDROID_KEYSTORE_*` / `ANDROID_KEY_*` environment variables. Without them the release build stops with an error; it never falls back to a shared key.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) · Part of [**Clear My Craft**](https://clearmycraft.com) · Licensed under [**GPL-3.0-or-later**](LICENSE).

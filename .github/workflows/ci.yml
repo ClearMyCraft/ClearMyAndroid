@@ -34,6 +34,24 @@ jobs:
           log-accepted-android-sdk-licenses: false
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
+      # CI never sees the real signing key (pull requests from forks get no secrets).
+      # It signs with a throwaway key made for this run only, so the release build and
+      # the apksigner check below still run. These APKs are for testing, not distribution.
+      - name: Create throwaway signing key for this run
+        run: |
+          PASS="$(openssl rand -hex 24)"
+          echo "::add-mask::$PASS"
+          KEYSTORE="$RUNNER_TEMP/ci-throwaway.jks"
+          keytool -genkeypair -noprompt -keystore "$KEYSTORE" -storetype PKCS12 \
+            -storepass "$PASS" -keypass "$PASS" -alias ci -keyalg RSA -keysize 2048 \
+            -validity 2 -dname "CN=ClearMyAndroid CI throwaway"
+          {
+            echo "ANDROID_KEYSTORE_FILE=$KEYSTORE"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PASS"
+            echo "ANDROID_KEY_ALIAS=ci"
+            echo "ANDROID_KEY_PASSWORD=$PASS"
+          } >> "$GITHUB_ENV"
+
       - name: Run unit tests & build debug + release APKs
         env:
           APP_VERSION_NAME: "0.1.0-ci.${{ github.run_number }}"
