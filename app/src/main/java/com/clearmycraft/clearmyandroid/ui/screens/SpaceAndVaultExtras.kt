@@ -1,7 +1,6 @@
 package com.clearmycraft.clearmyandroid.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +77,7 @@ fun SpaceLensSegmentedBar(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelect(tab) },
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(tab) },
                 shape = RoundedCornerShape(14.dp),
                 color = if (selected) palette.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f),
                 border = BorderStroke(
@@ -392,7 +394,7 @@ fun AppsFilterAndExperimentalCacheBar(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { onSelectFilter(mode) },
+                        .selectable(selected = selected, role = Role.RadioButton) { onSelectFilter(mode) },
                     shape = RoundedCornerShape(12.dp),
                     color = if (selected) palette.primary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
                     border = BorderStroke(
@@ -469,7 +471,13 @@ fun AppsFilterAndExperimentalCacheBar(
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = state.experimentalCacheOptIn,
+                                role = Role.Switch,
+                                onValueChange = onToggleExperimentalOptIn
+                            ),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -480,7 +488,7 @@ fun AppsFilterAndExperimentalCacheBar(
                         )
                         Switch(
                             checked = state.experimentalCacheOptIn,
-                            onCheckedChange = onToggleExperimentalOptIn
+                            onCheckedChange = null
                         )
                     }
 
@@ -660,7 +668,7 @@ fun ScheduleSettingsControls(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { onUpdateSchedule(cadence, schedule.lowStorageThreshold) },
+                        .selectable(selected = selected, role = Role.RadioButton) { onUpdateSchedule(cadence, schedule.lowStorageThreshold) },
                     shape = RoundedCornerShape(10.dp),
                     color = if (selected) palette.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f),
                     border = BorderStroke(1.dp, if (selected) palette.primary else Color.White.copy(alpha = 0.14f))
@@ -691,7 +699,7 @@ fun ScheduleSettingsControls(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { onUpdateSchedule(schedule.cadence, thresh) },
+                        .selectable(selected = selected, role = Role.RadioButton) { onUpdateSchedule(schedule.cadence, thresh) },
                     shape = RoundedCornerShape(10.dp),
                     color = if (selected) palette.secondary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f),
                     border = BorderStroke(1.dp, if (selected) palette.secondary else Color.White.copy(alpha = 0.14f))

@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Accessibility pass (TalkBack)**: tab strips in Vault, Shield and Space Lens announce as tabs with their selected state, filter and schedule chips as radio buttons, and the Notification Shield, Experimental Cache and Demo Mode rows toggle as one switch (tap anywhere on the row) instead of an unlabeled switch beside loose text. Cleanup cards read as a single checked / not checked item rather than a card plus a separate checkbox. The scan orb is announced as a button, and its breathing halo holds still when *Remove animations* is on.
+
 ### Security
 - **Removed the public fallback signing key.** Versions 0.1.0 to 0.2.1 and the nightly builds were signed with a keystore whose password was published in this repository, so anyone could sign an APK that Android would accept as an update. Releases are now signed only with a private key held in repository secrets, and a release build without one fails. Because the key changed, Android cannot install the next release over 0.2.1 or older: uninstall the old version first (export Cleanup History if you want to keep it).
 
