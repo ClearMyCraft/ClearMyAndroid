@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPasteOff
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -331,7 +334,7 @@ private fun ShieldSegmentedSubBar(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelect(tab) },
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(tab) },
                 shape = RoundedCornerShape(14.dp),
                 color = if (selected) palette.primary.copy(alpha = 0.26f) else Color.White.copy(alpha = 0.06f),
                 border = BorderStroke(
@@ -416,7 +419,13 @@ private fun PushShieldOverviewCard(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = state.autoSilenceScareware,
+                        role = Role.Switch,
+                        onValueChange = onToggleAutoSilence
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -434,7 +443,7 @@ private fun PushShieldOverviewCard(
                 }
                 Switch(
                     checked = state.autoSilenceScareware,
-                    onCheckedChange = onToggleAutoSilence
+                    onCheckedChange = null
                 )
             }
         }

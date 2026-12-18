@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- **Accessibility pass (TalkBack & Remove animations)** — Added tab, radio-button, and single-target switch semantics across Vault, Shield, Space Lens, and cleanup cards, announced the scan orb as a button, and paused the halo animation when *Remove animations* is enabled.
+
 ### Changed
 - **Targets Android 16 (API 36)** to meet Google Play requirements for new apps and updates.
 

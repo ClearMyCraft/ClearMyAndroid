@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -78,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -860,7 +863,7 @@ private fun VaultSegmentedSubBar(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelect(tab) },
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(tab) },
                 shape = RoundedCornerShape(14.dp),
                 color = if (selected) palette.primary.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f),
                 border = BorderStroke(
@@ -1231,9 +1234,11 @@ private fun CleanupItemRow(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.Top
         ) {
+            // The whole card toggles (GlassCard onClick); the checkbox only shows state, so
+            // TalkBack announces one "checked / not checked" item instead of two targets.
             Checkbox(
                 checked = checked,
-                onCheckedChange = { onToggle() },
+                onCheckedChange = null,
                 colors = CheckboxDefaults.colors(
                     checkedColor = palette.primary,
                     uncheckedColor = TextMuted
@@ -1725,7 +1730,13 @@ private fun SettingsAndExclusionsDialog(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = state.isDemoMode,
+                            role = Role.Switch,
+                            onValueChange = onToggleDemoMode
+                        ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1735,7 +1746,7 @@ private fun SettingsAndExclusionsDialog(
                     }
                     Switch(
                         checked = state.isDemoMode,
-                        onCheckedChange = onToggleDemoMode
+                        onCheckedChange = null
                     )
                 }
 

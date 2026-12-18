@@ -1,5 +1,6 @@
 package com.clearmycraft.clearmyandroid.ui.components
 
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -29,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +38,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -202,8 +206,13 @@ fun ScanOrbButton(
     label: String = stringResource(R.string.action_scan),
     onClick: () -> Unit
 ) {
+    // Settings → Accessibility → Remove animations sets the animator scale to 0: keep the halo still.
+    val context = LocalContext.current
+    val animationsOff = remember(context) {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
     val infinite = rememberInfiniteTransition(label = "orbPulse")
-    val haloScale by infinite.animateFloat(
+    val pulsingScale by infinite.animateFloat(
         initialValue = 0.90f,
         targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
@@ -212,6 +221,7 @@ fun ScanOrbButton(
         ),
         label = "haloScale"
     )
+    val haloScale = if (animationsOff) 1f else pulsingScale
 
     Box(
         modifier = Modifier.size(92.dp),
@@ -235,7 +245,7 @@ fun ScanOrbButton(
             modifier = Modifier
                 .size(74.dp)
                 .clip(CircleShape)
-                .clickable(enabled = !isScanning, onClick = onClick),
+                .clickable(enabled = !isScanning, role = Role.Button, onClick = onClick),
             shape = CircleShape,
             color = GlassWhite08,
             border = BorderStroke(
