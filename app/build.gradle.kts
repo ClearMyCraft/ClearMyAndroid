@@ -74,7 +74,7 @@ android {
     defaultConfig {
         applicationId = "com.clearmycraft.clearmyandroid"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
 

@@ -11,7 +11,7 @@
 <p>
   <a href="https://github.com/ClearMyCraft/ClearMyAndroid/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ClearMyCraft/ClearMyAndroid/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
   <a href="https://github.com/ClearMyCraft/ClearMyAndroid/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ClearMyCraft/ClearMyAndroid?include_prereleases&sort=semver&style=flat-square&color=7c5cff"></a>
-  <img alt="Kotlin 2 · Android 8.0–15+" src="https://img.shields.io/badge/Kotlin%202-Android%208.0--15%2B-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+  <img alt="Kotlin 2 · Android 8.0–16" src="https://img.shields.io/badge/Kotlin%202-Android%208.0--16-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
   <img alt="Zero INTERNET Permission" src="https://img.shields.io/badge/privacy-zero%20INTERNET%20permission-10b981?style=flat-square">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square"></a>
 </p>
@@ -25,7 +25,7 @@
 
 </div>
 
-**ClearMyAndroid** is a free, open-source Android storage cleaner, scam push-notification & pop-up shield, photo declutterer, and Space Lens drive map written natively in Kotlin and Jetpack Compose (~1.7 MB APK for Android 8.0–15+).
+**ClearMyAndroid** is a free, open-source Android storage cleaner, scam push-notification & pop-up shield, photo declutterer, and Space Lens drive map written natively in Kotlin and Jetpack Compose (~1.7 MB APK for Android 8.0–16).
 
 - **Provably offline** — Declares zero `INTERNET` or network permissions (checked automatically on every CI build). It literally cannot phone home, show ads, or upload data.
 - **Nothing hidden** — Every item shows its path and a plain-English reason why it is safe before you confirm.
