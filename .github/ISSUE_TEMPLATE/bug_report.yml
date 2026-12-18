@@ -1,0 +1,59 @@
+name: Bug report
+description: Report something in ClearMyAndroid that isn't working as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug! Please search existing issues first to see if it's already tracked.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Care tab
+        2. Tap Scan
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: section
+    attributes:
+      label: Tab or feature
+      options:
+        - Care (Smart Care & CorpseFinder)
+        - Shield (Push, WebAPKs, Pop-Up Detective, Privacy Lab)
+        - Declutter (Photos, Messaging, Media Squeezer)
+        - Space Lens (Folder Tree, "Other" Explainer, Trends)
+        - Vault (Apps, Trash, History)
+        - Auto-Clear Cache Helper
+        - Widget or Scheduled Previews
+        - Share Clean (EXIF)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ClearMyAndroid version
+      placeholder: "e.g. 0.2.1 or Nightly"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version and phone model
+      placeholder: "e.g. Android 15, Pixel 8 / Samsung Galaxy S24"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or logs
+      description: Screenshots or logcat snippets help a lot. Please hide any personal file names or photos.

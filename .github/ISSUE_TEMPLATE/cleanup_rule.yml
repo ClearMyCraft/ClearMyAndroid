@@ -1,0 +1,32 @@
+name: App leftover / CorpseFinder signature
+description: Propose a folder left behind by an uninstalled Android app for CorpseFinder.
+labels: [enhancement, scanner-rule]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help improve CorpseFinder! Make sure the folder belongs exclusively to the uninstalled app (or its official regional package variants) and is safe to quarantine once the app is removed.
+  - type: input
+    id: app_name
+    attributes:
+      label: App name and package ID(s)
+      placeholder: "e.g. Example App (com.example.app, com.example.app.lite)"
+    validations:
+      required: true
+  - type: textarea
+    id: folder_paths
+    attributes:
+      label: Folder path(s) on internal storage
+      description: Relative to `/storage/emulated/0/` (please redact personal filenames).
+      placeholder: |
+        Android/media/com.example.app
+        ExampleApp
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: How did you verify it's safe?
+      placeholder: "Uninstalled the app; folder remained behind with only cached files and no personal user backups."
+    validations:
+      required: true

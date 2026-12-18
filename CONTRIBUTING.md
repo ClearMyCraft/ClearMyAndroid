@@ -1,31 +1,52 @@
 # Contributing to ClearMyAndroid
 
-Thank you for helping keep **ClearMyAndroid** honest, fast, and provably offline!
+Thanks for helping keep **ClearMyAndroid** honest, fast, and provably offline! Bug reports, CorpseFinder app signatures, translations, docs, and Kotlin pull requests are welcome.
 
-## Core Principles
+## Local Setup
 
-1. **Zero Network Permissions, Forever** — Pull requests adding `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, analytics SDKs, crash reporters, or proprietary blobs will not be merged. `ManifestPrivacyTest` runs on every commit.
-2. **Trash-First & Non-Destructive Defaults** — Ambiguous items (standalone uninstalled APKs, oldest duplicate originals, personal videos, screenshots, and messaging folders) must default to `checkedByDefault = false`. All removals flow through `TrashQuarantineManager` unless the user explicitly empties Trash.
-3. **Pure JVM Unit Testability** — Core scanners in `com.clearmycraft.clearmyandroid.core` depend on lightweight interfaces (`ApkMetadataReader`, `InstalledPackagesProvider`) rather than `android.content.Context` directly, so JUnit4 tests run in milliseconds without an emulator.
-
-## Local Development
-
-1. Install **JDK 17** and **Android SDK Platform 36** (`platforms;android-36`, `build-tools;36.0.0`).
-2. Export `ANDROID_HOME` (do not commit `local.properties`).
-3. Run the unit test suite and build a debug APK (release builds need a signing key, see `keystore.properties.example`):
+Requirements: **JDK 17** and **Android SDK Platform 36** (`platforms;android-36`, `build-tools;36.0.0`). Export `ANDROID_HOME` and do not commit `local.properties`.
 
 ```bash
+git clone https://github.com/ClearMyCraft/ClearMyAndroid.git
+cd ClearMyAndroid
+
+# Run unit tests and build a debug APK
 ./gradlew testDebugUnitTest assembleDebug
+```
+
+Release builds (`assembleRelease`, `bundleRelease`) require your own signing key — see [`keystore.properties.example`](keystore.properties.example).
+
+To preview changes on a connected device or emulator with synthetic demo data:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.clearmycraft.clearmyandroid.debug/com.clearmycraft.clearmyandroid.MainActivity --ez demo true
 ```
 
 ## Adding CorpseFinder App Signatures
 
-To teach `CorpseScanner` about a shared folder left behind by an uninstalled app:
+To teach `CorpseScanner` about a leftover folder left behind by an uninstalled app:
 
 1. Open `app/src/main/java/com/clearmycraft/clearmyandroid/core/scanner/CorpseScanner.kt`.
 2. Add the lowercase folder key and all official package IDs (including regional variants) to `FOLDER_SIGNATURES`.
-3. Add a unit test in `CorpseScannerTest.kt` verifying both detection when uninstalled and suppression when installed.
+3. Add a unit test in `CorpseScannerTest.kt` verifying it triggers when uninstalled and stays silent when installed.
+
+## Safety Rules
+
+Every PR must follow these rules:
+
+1. **Zero network permissions, forever.** Never add `INTERNET`, `ACCESS_NETWORK_STATE`, analytics SDKs, crash reporters, or proprietary blobs. `ManifestPrivacyTest` enforces this on every commit.
+2. **Trash-first & safe defaults.** Ambiguous items (standalone APKs, oldest duplicates, personal media, screenshots, and messaging folders) must default to unselected. All removals move through `TrashQuarantineManager` unless the user explicitly empties Trash.
+3. **Hard-guarded Accessibility cache helper.** Never weaken `CacheLabelSafetyGuard` — it must never tap "Clear data", "Manage space", "Uninstall", or "Force stop".
+4. **Keep core logic JVM-testable.** Core scanners under `core/` should depend on small interfaces rather than `Context` directly so unit tests run fast without an emulator.
+
+## Pull Requests
+
+1. Fork the repo and branch from `main`.
+2. Make sure `./gradlew testDebugUnitTest assembleDebug` passes.
+3. Add a line under **Unreleased** in `CHANGELOG.md` for user-facing changes.
+4. Follow our [Code of Conduct](https://github.com/ClearMyCraft/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## License
 
-By contributing to ClearMyAndroid, you agree that your contributions will be licensed under [**GPL-3.0-or-later**](LICENSE).
+ClearMyAndroid is licensed under [**GPL-3.0-or-later**](LICENSE). By submitting a contribution, you agree to license it under the same terms.

@@ -4,7 +4,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banners/clearmyandroid-hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/brand/banners/clearmyandroid-hero-light.png">
-    <img alt="ClearMyAndroid — Free, open-source native Android phone cleaner, Scam Push Shield & Space Lens in Kotlin 2 & Jetpack Compose" src="docs/brand/banners/clearmyandroid-hero-dark.png" width="100%">
+    <img alt="ClearMyAndroid — Free, open-source Android cleaner, scam push shield & Space Lens" src="docs/brand/banners/clearmyandroid-hero-dark.png" width="100%">
   </picture>
 </a>
 
@@ -25,60 +25,72 @@
 
 </div>
 
-**ClearMyAndroid** is a free, open-source native Android phone cleaner, scam web-push & pop-up adware shield, perceptual photo declutterer, and Space Lens storage analyzer written in **Kotlin 2** and **Jetpack Compose** (~1.7 MB signed release APK for Android 8.0–15+).
+**ClearMyAndroid** is a free, open-source Android storage cleaner, scam push-notification & pop-up shield, photo declutterer, and Space Lens drive map written natively in Kotlin and Jetpack Compose (~1.7 MB APK for Android 8.0–15+).
 
-It declares **zero `android.permission.INTERNET` permission** — enforced automatically by `ManifestPrivacyTest` on every CI build — so it cannot phone home, serve ads, or upload file metadata. Cleaned items move into a local **Trash Quarantine** (`.ClearMyTrash`) first with clear *"Why this is safe"* explanations and 1-tap restore.
+- **Provably offline** — Declares zero `INTERNET` or network permissions (checked automatically on every CI build). It literally cannot phone home, show ads, or upload data.
+- **Nothing hidden** — Every item shows its path and a plain-English reason why it is safe before you confirm.
+- **Trash Quarantine first** — Cleaned files and compressed photo originals move to local `.ClearMyTrash` first with 1-tap restore.
+- **6 languages** — Switch live between English, Spanish, German, French, Japanese, and Simplified Chinese.
 
 <table>
   <tr>
-    <td width="50%">
-      <img src="docs/screenshots/smart-care.png" alt="ClearMyAndroid Smart Care & CorpseFinder" width="100%">
-      <sub><b>Care &amp; CorpseFinder</b> — Orphaned APKs, uninstalled app corpses, expired <code>.trashed</code> orphans &amp; safety reasons.</sub>
+    <td width="25%">
+      <img src="docs/screenshots/smart-care.png" alt="ClearMyAndroid Care tab" width="100%">
+      <sub><b>Care</b> — Orphaned APKs, uninstalled app leftovers, and safety reasons.</sub>
     </td>
-    <td width="50%">
-      <img src="docs/screenshots/shield.png" alt="ClearMyAndroid Scam Push & Pop-Up Shield" width="100%">
-      <sub><b>Scam Push &amp; Pop-Up Shield</b> — Browser scareware push silencer, WebAPK scanner, pop-up timeline &amp; EXIF/URL privacy lab.</sub>
+    <td width="25%">
+      <img src="docs/screenshots/shield.png" alt="ClearMyAndroid Shield tab" width="100%">
+      <sub><b>Shield</b> — Browser scareware push silencer, pop-up detective, and EXIF scrubber.</sub>
+    </td>
+    <td width="25%">
+      <img src="docs/screenshots/declutter.png" alt="ClearMyAndroid Declutter tab" width="100%">
+      <sub><b>Declutter</b> — Duplicate &amp; burst photos, messaging cleanup, and Media Squeezer.</sub>
+    </td>
+    <td width="25%">
+      <img src="docs/screenshots/space-lens.png" alt="ClearMyAndroid Space Lens tab" width="100%">
+      <sub><b>Space Lens</b> — Folder map, "Other" storage explainer, and growth trends.</sub>
     </td>
   </tr>
 </table>
 
-## What's Inside
+## What It Does
 
-- **Provable Zero-Telemetry Privacy** — Zero `INTERNET` or `ACCESS_NETWORK_STATE` in `AndroidManifest.xml`, zero proprietary SDKs, and `dependenciesInfo` disabled for F-Droid & reproducible sideloading.
-- **Scam Push & Pop-Up Shield** — Parses browser web-push notifications (`Chrome`, `Samsung Internet`, `Edge`, `Brave`, `Firefox`, `Opera`, `Vivaldi`, `DuckDuckGo`, `Kiwi`) to extract exact website origins, auto-silence fake-virus scareware, invoke 1-tap browser **Unsubscribe** or **Channel Kill-Switch**, remove sneaky `WebAPK` / fake PWA wrappers, and unmask mystery pop-up adware via a 30-minute foreground timeline + blank-label / hidden-icon / `SYSTEM_ALERT_WINDOW` audit.
-- **Smart Care & CorpseFinder** — Classifies `.apk` / `.apks` / `.xapk` installers, cross-references `Android/media/<pkg>` and vendor directories against installed packages, sweeps `.thumbnails` and logs, and prunes bottom-up empty directory trees.
-- **Perceptual Photo, Messaging & Media Squeezer Declutter** — 3-stage exact SHA-256 duplicates, 64-bit `dHash` burst clustering (preserving the sharpest shot), 2D Laplacian blur detector, deep WhatsApp / Telegram cleaner isolating `Sent` duplicates and hidden `.Statuses` without touching received personal photos, and reversible 80% **Media Squeezer** backed up to `.ClearMyTrash`.
-- **Privacy EXIF Scrubber & Clipboard Sanitizer** — Losslessly strips GPS coordinates, camera serials, EXIF, XMP, and IPTC chunks from JPEG/PNG/WebP in-app or via Android's Share Sheet (*"Share Clean (Strip EXIF)"*), plus 1-tap URL tracker stripping (`utm_*`, `fbclid`, `gclid`, `igshid`, `si`).
-- **Space Lens, `"Other"` Explainer & Growth Trends** — Proportional `/storage/emulated/0` tree with breadcrumbs, plain-language `"Other / System"` breakdown, Android `.trashed-*` MediaStore expiry bug detector, and *"What Grew Since Last Scan"* deltas.
-- **Unused Apps (60+ Days), Opt-In Cache Helper, Schedule & Widget** — Surfaces apps unused 60+ days for Android 15 archiving or uninstall, opt-in experimental `Clear cache` helper protected by 6-language `CacheLabelSafetyGuard` (plus `moe.shizuku.privileged.api` detection), Daily/Weekly read-only `JobScheduler` preview alerts, Home-Screen AppWidget, and Cleanup History with `.txt` log export.
-- **6-Language Native Offline Localization & Live Switcher** — Complete native Android resource translations for **English** (`en`), **Español** (`es`), **Deutsch** (`de`), **Français** (`fr`), **日本語** (`ja`), and **简体中文** (`zh-rCN`), wired with Android 13+ Per-App Language Preferences (`locales_config.xml`) and an instant zero-restart Jetpack Compose Language Switcher (`AppLocalizer` + `LocaleStore`).
+- **Care & CorpseFinder** — Finds leftover installer APKs, orphaned folders from uninstalled apps, thumbnail caches, logs, and empty directory trees.
+- **Scam Push & Pop-Up Shield** — Identifies which website is sending fake-virus browser push notifications (across Chrome, Samsung Internet, Edge, Brave, Firefox, and more), gives 1-tap unsubscribe or mute actions, spots sneaky fake-app WebAPKs, and helps unmask mystery full-screen pop-up adware.
+- **Photo, Messaging & Media Declutter** — Finds exact duplicates, similar burst photos (keeping the sharpest shot unselected), and blurry photos; cleans WhatsApp/Telegram `Sent` duplicates and hidden statuses without touching received personal photos; and compresses oversized images with Trash backup of originals.
+- **Privacy EXIF & Link Cleaner** — Strips GPS location and camera metadata from photos in-app or via Android's Share menu (*"Share Clean (Strip EXIF)"*), and cleans tracking parameters from copied links.
+- **Space Lens & "Other" Explainer** — Visual storage tree for internal storage, plain-English breakdown of Android's "Other / System" bucket, detection of stuck expired `.trashed` files, and "What Grew Since Last Scan" deltas.
+- **Unused Apps, Optional Cache Helper & Widget** — Highlights apps unused for 60+ days, offers an opt-in Accessibility cache helper guarded against touching "Clear data" across all 6 languages, plus optional read-only scheduled preview alerts, a home-screen widget, and Cleanup History export.
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/screenshots/declutter.png" alt="ClearMyAndroid Declutter & Media Squeezer" width="100%">
-      <sub><b>Declutter</b> — SHA-256 duplicates, 64-bit <code>dHash</code> bursts, WhatsApp <code>Sent</code>/<code>.Statuses</code> &amp; reversible Media Squeezer.</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/space-lens.png" alt="ClearMyAndroid Space Lens & Other Storage Explainer" width="100%">
-      <sub><b>Space Lens</b> — Folder tree, plain-language <i>"Other &amp; System"</i> explainer, bug detector &amp; growth trends.</sub>
-    </td>
-  </tr>
-</table>
+## Install
 
-## Install & Build from Source
+1. Download the latest `ClearMyAndroid-<version>.apk` (or rolling [**Nightly**](https://github.com/ClearMyCraft/ClearMyAndroid/releases/tag/nightly)) from [**GitHub Releases**](https://github.com/ClearMyCraft/ClearMyAndroid/releases).
+2. *(Optional)* Verify the download against `SHA256SUMS.txt`.
+3. Open the `.apk` on your Android device to install (enable "Install unknown apps" for your browser or file manager if prompted).
 
-Download `ClearMyAndroid-<version>.apk` from [**GitHub Releases**](https://github.com/ClearMyCraft/ClearMyAndroid/releases) (verify against `SHA256SUMS.txt`), or build locally with **JDK 17** and **Android SDK 36**:
+## Build from Source
+
+Requires **JDK 17** and **Android SDK 36**:
 
 ```bash
 git clone https://github.com/ClearMyCraft/ClearMyAndroid.git
 cd ClearMyAndroid
 ./gradlew testDebugUnitTest assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-# Optional: launch straight into synthetic Demo Mode (zero disk writes)
+```
+
+To launch straight into synthetic Demo Mode (no real disk writes):
+
+```bash
 adb shell am start -n com.clearmycraft.clearmyandroid.debug/com.clearmycraft.clearmyandroid.MainActivity --ez demo true
 ```
 
-Signed release builds (`assembleRelease`, `bundleRelease`) need your own keystore: copy [`keystore.properties.example`](keystore.properties.example) to `keystore.properties` (gitignored) or set the `ANDROID_KEYSTORE_*` / `ANDROID_KEY_*` environment variables. Without them the release build stops with an error; it never falls back to a shared key.
+Signed release builds (`assembleRelease`, `bundleRelease`) require your own keystore: copy [`keystore.properties.example`](keystore.properties.example) to `keystore.properties` (gitignored) or set the `ANDROID_KEYSTORE_*` / `ANDROID_KEY_*` environment variables. Without them, release builds fail rather than falling back to a shared key.
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) · Part of [**Clear My Craft**](https://clearmycraft.com) · Licensed under [**GPL-3.0-or-later**](LICENSE).
+## Documentation & Community
+
+- [Architecture & privacy invariants](docs/ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/ClearMyCraft/ClearMyAndroid/issues)
+- **Clear My Craft family:** [Mac](https://github.com/ClearMyCraft/ClearMyMac) · [Windows](https://github.com/ClearMyCraft/ClearMyWindows) · [iPhone](https://github.com/ClearMyCraft/ClearMyiPhone) · [Android](https://github.com/ClearMyCraft/ClearMyAndroid) · [clearmycraft.com](https://clearmycraft.com)
+
+Licensed under [**GPL-3.0-or-later**](LICENSE).
