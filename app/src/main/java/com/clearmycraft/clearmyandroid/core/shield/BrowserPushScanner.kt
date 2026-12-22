@@ -101,6 +101,22 @@ object BrowserPushScanner {
         "security-check"
     )
 
+    private val UNSUBSCRIBE_LABELS = listOf(
+        "unsubscribe",
+        "cancelar suscripción",
+        "cancelar la suscripción",
+        "anular suscripción",
+        "abmelden",
+        "abbestellen",
+        "désabonner",
+        "désinscrire",
+        "登録解除",
+        "登録を解除",
+        "配信停止",
+        "退订",
+        "取消订阅"
+    )
+
     private val WEB_CHANNEL_REGEX = Regex(
         """^(?:web:|site_|web_push:)([^\s;]+)(?:;.*)?$""",
         RegexOption.IGNORE_CASE
@@ -122,6 +138,12 @@ object BrowserPushScanner {
         val reasons: List<String>,
         val canonicalReasons: List<String> = reasons
     )
+
+    /** Whether a notification button stops the website's notifications, in the app's six languages. */
+    fun isUnsubscribeLabel(label: CharSequence?): Boolean {
+        val clean = label?.toString()?.trim()?.lowercase().orEmpty()
+        return clean == "turn off" || clean == "block" || UNSUBSCRIBE_LABELS.any { it in clean }
+    }
 
     fun isSupportedBrowser(packageName: String): Boolean {
         return SUPPORTED_BROWSERS.containsKey(packageName.trim().lowercase())

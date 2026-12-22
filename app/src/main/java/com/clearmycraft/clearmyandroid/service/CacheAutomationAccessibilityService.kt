@@ -15,13 +15,18 @@ import com.clearmycraft.clearmyandroid.core.platform.AndroidPlatformAdapters
  */
 class CacheAutomationAccessibilityService : AccessibilityService() {
 
+    private val appInfoPackage: String by lazy {
+        AndroidPlatformAdapters.appDetailsSettingsIntent(packageName)
+            .resolveActivity(packageManager)?.packageName ?: "com.android.settings"
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         // Inert 0% CPU guard outside an explicit user-triggered session
         val session = CacheAutomationCoordinator.currentSession() ?: return
         if (!session.isActive) return
 
-        val pkg = event?.packageName?.toString().orEmpty()
-        if (!pkg.contains("settings", ignoreCase = true)) return
+        // Only the app that shows App info on this phone, not any app with "settings" in its name.
+        if (event?.packageName?.toString() != appInfoPackage) return
 
         val root = rootInActiveWindow ?: return
 
@@ -58,6 +63,7 @@ class CacheAutomationAccessibilityService : AccessibilityService() {
     private fun findClickableClearCacheNode(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         if (CacheLabelSafetyGuard.isSafeClearCacheAction(node.text, node.contentDescription)) {
             return resolveClickableSelfOrParent(node)
+                ?.takeIf { CacheLabelSafetyGuard.isSafeClickTarget(labelsIn(it)) }
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
@@ -78,6 +84,10 @@ class CacheAutomationAccessibilityService : AccessibilityService() {
         }
         return null
     }
+
+    private fun labelsIn(node: AccessibilityNodeInfo): List<CharSequence?> =
+        listOf(node.text, node.contentDescription) +
+            (0 until node.childCount).mapNotNull { node.getChild(it) }.flatMap(::labelsIn)
 
     private fun resolveClickableSelfOrParent(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var cursor: AccessibilityNodeInfo? = node

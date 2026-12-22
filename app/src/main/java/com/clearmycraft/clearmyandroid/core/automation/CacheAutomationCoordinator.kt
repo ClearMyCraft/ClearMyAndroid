@@ -9,7 +9,8 @@ data class CacheAutomationSessionState(
     val pendingPackages: List<String>,
     val currentPackage: String?,
     val completedPackages: List<String> = emptyList(),
-    val openedStorageSubmenuForCurrent: Boolean = false
+    val openedStorageSubmenuForCurrent: Boolean = false,
+    val expiresAtMs: Long = Long.MAX_VALUE
 ) {
     val isActive: Boolean
         get() = currentPackage != null
@@ -21,10 +22,13 @@ data class CacheAutomationSessionState(
  */
 object CacheAutomationCoordinator {
 
+    /** After this long without progress the person has moved on, and so must the helper. */
+    const val STEP_TIMEOUT_MS = 20_000L
+
     private val _session = MutableStateFlow<CacheAutomationSessionState?>(null)
     val session: StateFlow<CacheAutomationSessionState?> = _session.asStateFlow()
 
-    fun startSession(packages: List<String>): String? {
+    fun startSession(packages: List<String>, nowMs: Long = System.currentTimeMillis()): String? {
         val clean = packages.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (clean.isEmpty()) return null
         val first = clean.first()
@@ -32,12 +36,19 @@ object CacheAutomationCoordinator {
             pendingPackages = clean.drop(1),
             currentPackage = first,
             completedPackages = emptyList(),
-            openedStorageSubmenuForCurrent = false
+            openedStorageSubmenuForCurrent = false,
+            expiresAtMs = nowMs + STEP_TIMEOUT_MS
         )
         return first
     }
 
-    fun currentSession(): CacheAutomationSessionState? = _session.value
+    /** The running session, or null when there is none or it stalled. */
+    fun currentSession(nowMs: Long = System.currentTimeMillis()): CacheAutomationSessionState? {
+        val session = _session.value ?: return null
+        if (nowMs < session.expiresAtMs) return session
+        cancelSession()
+        return null
+    }
 
     fun markStorageSubmenuOpened() {
         _session.update { cur ->
@@ -45,7 +56,7 @@ object CacheAutomationCoordinator {
         }
     }
 
-    fun markCurrentPackageClearedAndAdvance(): String? {
+    fun markCurrentPackageClearedAndAdvance(nowMs: Long = System.currentTimeMillis()): String? {
         var nextPkg: String? = null
         _session.update { cur ->
             if (cur == null || cur.currentPackage == null) {
@@ -60,7 +71,8 @@ object CacheAutomationCoordinator {
                         pendingPackages = cur.pendingPackages.drop(1),
                         currentPackage = nextPkg,
                         completedPackages = done,
-                        openedStorageSubmenuForCurrent = false
+                        openedStorageSubmenuForCurrent = false,
+                        expiresAtMs = nowMs + STEP_TIMEOUT_MS
                     )
                 }
             }

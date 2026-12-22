@@ -24,7 +24,7 @@ class MessagingAndPerceptualScannerTest {
             File(this, "IMG-20261101-WA0001.jpg").writeBytes(ByteArray(8192))
         }
 
-        // Sent duplicate copy -> MUST be flagged & checkedByDefault = true
+        // Sent files -> listed, never selected: a photo taken inside the chat app exists only there
         val sentDir = File(receivedPhotoDir, "Sent").apply {
             mkdirs()
             File(this, ".nomedia").writeBytes(ByteArray(0))
@@ -56,7 +56,7 @@ class MessagingAndPerceptualScannerTest {
         assertFalse(items.any { it.title == "IMG-20261101-WA0001.jpg" })
 
         val sentItem = items.first { it.path == sentDir.absolutePath }
-        assertTrue(sentItem.checkedByDefault)
+        assertFalse(sentItem.checkedByDefault)
         assertEquals(4096L, sentItem.sizeBytes)
 
         val statusItem = items.first { it.path == statusesDir.absolutePath }
@@ -159,5 +159,30 @@ class MessagingAndPerceptualScannerTest {
         val blurItems = findings.filter { it.category == CleanupCategory.BLURRY_PHOTOS }
         assertEquals(1, blurItems.size)
         assertEquals(blurryStandaloneFile.absolutePath, blurItems.single().path)
+    }
+
+    @Test
+    fun `photos that look alike but were taken minutes apart are not selected`() {
+        val root = tempFolder.newFolder("document_photos")
+        val camera = File(root, "DCIM/Camera").apply { mkdirs() }
+        listOf("PAGE_1.jpg" to 1_760_000_000_000L, "PAGE_2.jpg" to 1_760_000_120_000L).forEach { (name, takenAt) ->
+            File(camera, name).apply {
+                writeBytes(ByteArray(1200) { 1 })
+                setLastModified(takenAt)
+            }
+        }
+        val page = PerceptualHasher.GrayscaleMatrix(
+            width = 64,
+            height = 64,
+            luma = IntArray(64 * 64) { idx -> (idx % 64) * 3 + if ((idx % 64 + idx / 64) % 2 == 0) 45 else 0 }
+        )
+
+        val similar = MediaDeclutterScanner(
+            minDuplicateBytes = 999_999L,
+            luminanceLoader = PerceptualHasher.ImageLuminanceLoader { page }
+        ).scanSimilarAndBlurryPhotos(root).filter { it.category == CleanupCategory.SIMILAR_BURSTS }
+
+        assertEquals(2, similar.size)
+        assertFalse(similar.any { it.checkedByDefault })
     }
 }

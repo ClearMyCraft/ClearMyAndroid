@@ -25,11 +25,11 @@
 
 </div>
 
-**ClearMyAndroid** is a free, open-source Android storage cleaner, scam push-notification & pop-up shield, photo declutterer, and Space Lens drive map written natively in Kotlin and Jetpack Compose (~1.7 MB APK for Android 8.0–16).
+**ClearMyAndroid** is a free, open-source Android storage cleaner, scam push-notification & pop-up shield, photo declutterer, and Space Lens drive map written natively in Kotlin and Jetpack Compose for Android 8.0 and later.
 
 - **Provably offline** — Declares zero `INTERNET` or network permissions (checked automatically on every CI build). It literally cannot phone home, show ads, or upload data.
-- **Nothing hidden** — Every item shows its path and a plain-English reason why it is safe before you confirm.
-- **Trash Quarantine first** — Cleaned files and compressed photo originals move to local `.ClearMyTrash` first with 1-tap restore.
+- **Nothing hidden** — Every item shows its path and why it is listed, and the app asks before it moves anything.
+- **Trash first** — Cleaned files and the originals of compressed photos move to the app's own Trash, where one tap restores them. Uninstalling the app deletes that Trash, so restore what you want to keep first.
 - **6 languages** — Switch live between English, Spanish, German, French, Japanese, and Simplified Chinese.
 
 <table>
@@ -57,7 +57,7 @@
 
 - **Care & CorpseFinder** — Finds leftover installer APKs, orphaned folders from uninstalled apps, thumbnail caches, logs, and empty directory trees.
 - **Scam Push & Pop-Up Shield** — Identifies which website is sending fake-virus browser push notifications (across Chrome, Samsung Internet, Edge, Brave, Firefox, and more), gives 1-tap unsubscribe or mute actions, spots sneaky fake-app WebAPKs, and helps unmask mystery full-screen pop-up adware.
-- **Photo, Messaging & Media Declutter** — Finds exact duplicates, similar burst photos (keeping the sharpest shot unselected), and blurry photos; cleans WhatsApp/Telegram `Sent` duplicates and hidden statuses without touching received personal photos; and compresses oversized images with Trash backup of originals.
+- **Photo, Messaging & Media Declutter** — Finds exact duplicates, similar burst photos (keeping the sharpest shot unselected), and blurry photos; lists files you sent in WhatsApp or Telegram and expired status stories, and leaves received photos alone; and compresses large photos while keeping the original in the Trash.
 - **Privacy EXIF & Link Cleaner** — Strips GPS location and camera metadata from photos in-app or via Android's Share menu (*"Share Clean (Strip EXIF)"*), and cleans tracking parameters from copied links.
 - **Space Lens & "Other" Explainer** — Visual storage tree for internal storage, plain-English breakdown of Android's "Other / System" bucket, detection of stuck expired `.trashed` files, and "What Grew Since Last Scan" deltas.
 - **Unused Apps, Optional Cache Helper & Widget** — Highlights apps unused for 60+ days, offers an opt-in Accessibility cache helper guarded against touching "Clear data" across all 6 languages, plus optional read-only scheduled preview alerts, a home-screen widget, and Cleanup History export.

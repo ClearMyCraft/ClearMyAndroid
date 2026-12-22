@@ -87,4 +87,39 @@ class CleanupHistoryAndMediaSqueezerTest {
         assertEquals(photoFile.absolutePath, restored.absolutePath)
         assertArrayEquals(originalRaw, photoFile.readBytes())
     }
+
+    @Test
+    fun `a squeezed photo keeps its date and never replaces another photo`() {
+        val storage = tempFolder.newFolder("webp_storage")
+        val photo = File(storage, "IMG_1.jpg").apply {
+            writeBytes(ByteArray(20_000))
+            setLastModified(1_700_000_000_000L)
+        }
+        val other = File(storage, "IMG_1.webp").apply { writeText("another photo") }
+
+        val result = squeezer(tempFolder.newFolder("webp_trash"), ByteArray(4_000))
+            .squeezePhoto(photo, preferWebp = true).getOrThrow()
+
+        assertEquals("IMG_1 (1).webp", result.outputFile.name)
+        assertEquals(1_700_000_000_000L, result.outputFile.lastModified())
+        assertEquals("another photo", other.readText())
+    }
+
+    @Test
+    fun `a photo that would hardly shrink stays exactly as it was`() {
+        val storage = tempFolder.newFolder("small_gain")
+        val trash = tempFolder.newFolder("small_gain_trash")
+        val photo = File(storage, "IMG_2.jpg").apply { writeBytes(ByteArray(20_000) { 5 }) }
+
+        assertTrue(squeezer(trash, ByteArray(19_500)).squeezePhoto(photo).isFailure)
+
+        assertArrayEquals(ByteArray(20_000) { 5 }, photo.readBytes())
+        assertEquals(listOf("IMG_2.jpg"), storage.list()?.toList())
+        assertTrue(TrashQuarantineManager(trash).listEntries().isEmpty())
+    }
+
+    private fun squeezer(trashDir: File, output: ByteArray) = MediaSqueezer(
+        quarantineManager = TrashQuarantineManager(trashDir),
+        transcoder = MediaSqueezer.PhotoTranscoder { _, _, _, _ -> output }
+    )
 }

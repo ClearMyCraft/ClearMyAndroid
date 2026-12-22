@@ -135,4 +135,14 @@ class ExclusionSpaceLensAndAppsTest {
         assertFalse(dupOriginals.isEmpty())
         assertTrue(dupOriginals.all { !it.checkedByDefault })
     }
+
+    @Test
+    fun `an excluded folder also protects the folders around it`() {
+        val store = ExclusionStore(File(tempFolder.root, "protects.json")).apply { addPath("/s/Music/Mixes") }
+
+        assertTrue(store.protects("/s/Music/Mixes/a.mp3"))
+        assertTrue(store.protects("/s/music"))
+        assertFalse(store.protects("/s/Music/Mix"))
+        assertFalse("Scans still look inside the parent folder", store.isExcluded("/s/Music"))
+    }
 }

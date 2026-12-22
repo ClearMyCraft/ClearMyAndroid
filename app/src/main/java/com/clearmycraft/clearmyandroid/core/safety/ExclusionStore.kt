@@ -74,12 +74,24 @@ class ExclusionStore(private val backingFile: File) {
                 return true
             }
             for (excluded in paths) {
-                if (normalized == excluded || normalized.startsWith("$excluded/")) {
+                if (normalized.equals(excluded, ignoreCase = true) ||
+                    normalized.startsWith("$excluded/", ignoreCase = true)
+                ) {
                     return true
                 }
             }
             return false
         }
+    }
+
+    /**
+     * True when removing [path] would also remove something the person excluded. Use this for items
+     * that are offered or removed, and [isExcluded] for folders that are only walked through.
+     */
+    fun protects(path: String, packageName: String? = null): Boolean {
+        if (isExcluded(path, packageName)) return true
+        val folder = normalizePath(path) + "/"
+        return synchronized(lock) { paths.any { it.startsWith(folder, ignoreCase = true) } }
     }
 
     private fun load() {

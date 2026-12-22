@@ -29,16 +29,18 @@ To teach `CorpseScanner` about a leftover folder left behind by an uninstalled a
 
 1. Open `app/src/main/java/com/clearmycraft/clearmyandroid/core/scanner/CorpseScanner.kt`.
 2. Add the lowercase folder key and all official package IDs (including regional variants) to `FOLDER_SIGNATURES`.
-3. Add a unit test in `CorpseScannerTest.kt` verifying it triggers when uninstalled and stays silent when installed.
+3. Add a unit test in `CorpseScannerTest.kt` verifying it is listed when uninstalled, stays silent when installed, and is never preselected.
 
 ## Safety Rules
 
 Every PR must follow these rules:
 
 1. **Zero network permissions, forever.** Never add `INTERNET`, `ACCESS_NETWORK_STATE`, analytics SDKs, crash reporters, or proprietary blobs. `ManifestPrivacyTest` enforces this on every commit.
-2. **Trash-first & safe defaults.** Ambiguous items (standalone APKs, oldest duplicates, personal media, screenshots, and messaging folders) must default to unselected. All removals move through `TrashQuarantineManager` unless the user explicitly empties Trash.
+2. **Trash first and careful defaults.** Preselect only what Android or an app rebuilds by itself. Leftover app folders, sent chat files, backups, standalone APKs, screenshots and personal media stay unselected. The app asks first, and every removal goes through `TrashQuarantineManager` unless the person empties the Trash.
 3. **Hard-guarded Accessibility cache helper.** Never weaken `CacheLabelSafetyGuard` — it must never tap "Clear data", "Manage space", "Uninstall", or "Force stop".
 4. **Keep core logic JVM-testable.** Core scanners under `core/` should depend on small interfaces rather than `Context` directly so unit tests run fast without an emulator.
+
+More detail for people and AI assistants is in [`CLAUDE.md`](CLAUDE.md) and [`.claude/rules/`](.claude/rules).
 
 ## Pull Requests
 

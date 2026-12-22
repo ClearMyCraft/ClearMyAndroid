@@ -34,6 +34,12 @@ class SystemStorageExplainerAndTrendsTest {
             setLastModified(fixedNow - 3_600_000L)
         }
 
+        // An old photo moved to the Trash yesterday: the file date says when it was taken
+        File(root, "DCIM/Camera/.trashed-${futureEpochSec}-IMG_2019.jpg").apply {
+            writeBytes(ByteArray(4_000))
+            setLastModified(fixedNow - 900L * 86_400_000L)
+        }
+
         // Oversized .thumbnails folder
         File(root, "DCIM/.thumbnails").apply {
             mkdirs()
@@ -64,6 +70,7 @@ class SystemStorageExplainerAndTrendsTest {
         assertEquals(6, buckets.size)
         assertTrue(buckets.any { it.id == "core-os" && !it.isActionable })
         assertTrue(buckets.any { it.id == "private-caches" && it.isActionable })
+        assertEquals(setOf("private-caches", "ota-ab-slots", "core-os"), buckets.filter { it.isGuess }.map { it.id }.toSet())
     }
 
     @Test

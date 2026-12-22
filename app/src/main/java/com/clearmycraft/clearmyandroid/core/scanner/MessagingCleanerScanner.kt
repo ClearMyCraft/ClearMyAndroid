@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * Messaging Media Deep Cleaner for WhatsApp, WhatsApp Business, Telegram, and Signal.
- * Cleanly separates redundant `Sent` copies, hidden `.Statuses` caches, stickers/GIFs,
+ * Cleanly separates `Sent` files, hidden `.Statuses` caches, stickers/GIFs,
  * voice notes, and large chat videos while NEVER touching received personal photos.
  */
 class MessagingCleanerScanner(
@@ -36,7 +36,7 @@ class MessagingCleanerScanner(
         // 1. Structured folder buckets (Sent copies, Hidden .Statuses, Stickers/GIFs, Voice Notes)
         for (target in BUCKET_TARGETS) {
             val dir = File(storageRoot, target.relativePath)
-            if (!dir.isDirectory || isExcluded(dir.absolutePath)) continue
+            if (!dir.isDirectory || exclusionStore?.protects(dir.absolutePath) == true) continue
             if (!seenPaths.add(dir.absolutePath)) continue
 
             val mediaFiles = dir.walkTopDown()
@@ -104,7 +104,7 @@ class MessagingCleanerScanner(
 
     companion object {
         private val BUCKET_TARGETS = listOf(
-            // WhatsApp Sent duplicate copies (safe default checked = true)
+            // Sent files. A photo taken inside the chat app exists only here, so never selected.
             BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_IMAGES, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent"),
             BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_VIDEOS, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent"),
             BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_AUDIO, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/Sent"),
@@ -112,7 +112,7 @@ class MessagingCleanerScanner(
             BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_IMAGES_LEGACY, "WhatsApp/Media/WhatsApp Images/Sent"),
             BucketTarget("WhatsApp", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_VIDEOS_LEGACY, "WhatsApp/Media/WhatsApp Video/Sent"),
 
-            // WhatsApp Business Sent duplicate copies
+            // WhatsApp Business Sent files
             BucketTarget("WhatsApp Business", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_IMAGES, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Images/Sent"),
             BucketTarget("WhatsApp Business", MessagingMediaBucket.SENT_COPIES, MessagingTargetKind.SENT_VIDEOS, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Video/Sent"),
 
@@ -121,7 +121,7 @@ class MessagingCleanerScanner(
             BucketTarget("WhatsApp", MessagingMediaBucket.HIDDEN_STATUSES, MessagingTargetKind.HIDDEN_STATUSES_LEGACY, "WhatsApp/Media/.Statuses"),
             BucketTarget("WhatsApp Business", MessagingMediaBucket.HIDDEN_STATUSES, MessagingTargetKind.HIDDEN_STATUSES, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses"),
 
-            // Stickers & Animated GIFs
+            // Stickers and animated GIFs, which the app cannot always download again
             BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, MessagingTargetKind.STICKERS_CACHE, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"),
             BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, MessagingTargetKind.ANIMATED_GIFS, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Animated Gifs"),
             BucketTarget("WhatsApp", MessagingMediaBucket.STICKERS_GIFS, MessagingTargetKind.STICKERS_LEGACY, "WhatsApp/Media/WhatsApp Stickers"),

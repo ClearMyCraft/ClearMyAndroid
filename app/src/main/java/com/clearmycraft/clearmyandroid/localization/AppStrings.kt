@@ -77,6 +77,9 @@ class AppStrings private constructor(
         ) {
             return get(R.string.quarantine_cat_generic, "quarantine_cat_generic")
         }
+        if (token.equals("RECOVERED", ignoreCase = true)) {
+            return get(R.string.quarantine_cat_recovered, "quarantine_cat_recovered")
+        }
         val matched = CleanupCategory.entries.firstOrNull {
             it.name.equals(token, ignoreCase = true) || it.title.equals(token, ignoreCase = true)
         }
@@ -237,6 +240,7 @@ class AppStrings private constructor(
             CleanupCategory.EXPENDABLE_JUNK -> when {
                 b.contains("trashed") -> get(R.string.why_safe_junk_trashed, "why_safe_junk_trashed")
                 b.contains("thumbnail") -> get(R.string.why_safe_junk_thumbnail, "why_safe_junk_thumbnail")
+                b.contains("backup") -> get(R.string.why_safe_junk_backup, "why_safe_junk_backup")
                 else -> get(R.string.why_safe_junk_log, "why_safe_junk_log")
             }
             CleanupCategory.APP_CORPSES ->
@@ -370,11 +374,14 @@ class AppStrings private constructor(
             "clip_label_cleanup_log" to "Cleanup Log",
             "quarantine_cat_squeezer_original" to "Media Squeezer Original",
             "quarantine_cat_generic" to "Quarantined",
+            "quarantine_cat_recovered" to "Recovered",
             "squeezer_original_title_format" to "%1\$s (Pre-Squeeze Original)",
             "squeezer_err_missing_format" to "Photo does not exist: %1\$s",
             "squeezer_err_empty" to "Source photo is empty",
             "squeezer_err_decode" to "Could not decode photo for compression",
             "squeezer_err_already_compressed_format" to "Photo is already well-compressed (savings below %1\$d%%)",
+            "squeezer_err_save" to "The smaller photo could not be saved. Your original is back in place.",
+            "squeezer_err_no_original" to "ClearMyAndroid cannot reach the original of this photo, so nothing was changed. Allow access to all files, or pick a photo stored on this phone.",
             "push_severity_critical" to "Scareware Threat",
             "push_severity_suspicious" to "Suspicious Spam",
             "push_severity_normal" to "Allowed Site",
@@ -422,9 +429,9 @@ class AppStrings private constructor(
             "bucket_private_caches_title" to "Private App Caches & Sandboxes (/data/data)",
             "bucket_private_caches_desc" to "Browser webviews, streaming buffers, and social feed caches stored inside each app's private sandbox.",
             "bucket_private_caches_advice" to "Safe to clear via Vault → Apps → Clear Cache (or Opt-In Auto-Clear) without losing accounts or logins.",
-            "bucket_messaging_title" to "Messaging Media, Sent Copies & .Statuses",
-            "bucket_messaging_desc" to "Hidden .nomedia chat folders, Sent duplicate copies, and 24-hour .Statuses story caches excluded from your Gallery.",
-            "bucket_messaging_advice" to "Clean Sent duplicates and .Statuses safely in Declutter → Messaging Deep Cleaner.",
+            "bucket_messaging_title" to "Chat Media, Sent Files & .Statuses",
+            "bucket_messaging_desc" to "Hidden chat folders that your gallery does not show: files you sent and 24-hour status stories.",
+            "bucket_messaging_advice" to "Status stories are safe to remove. Check sent files yourself in Declutter → Messaging Deep Cleaner.",
             "bucket_corpses_title" to "Uninstalled App Corpses",
             "bucket_corpses_desc" to "Orphaned Android/media and vendor folders left behind after apps or games were uninstalled.",
             "bucket_corpses_advice" to "Move verified corpses to .ClearMyTrash in Care → Uninstalled App Leftovers.",
@@ -466,9 +473,9 @@ class AppStrings private constructor(
             "badge_best_shot_kept" to "Best Shot (Kept)",
             "badge_similar_burst" to "Similar Burst",
             "badge_blurry_photo" to "Blurry Photo",
-            "badge_msg_sent_copy" to "Sent Duplicate Copy",
+            "badge_msg_sent_copy" to "Sent Files",
             "badge_msg_hidden_statuses" to "Hidden .Statuses Cache",
-            "badge_msg_stickers_gifs" to "Stickers & GIF Cache",
+            "badge_msg_stickers_gifs" to "Stickers & GIFs",
             "badge_msg_voice_notes" to "Voice Notes & Audio",
             "badge_msg_chat_videos" to "Chat Videos",
             "badge_msg_app_chat_videos_format" to "%1\$s · Chat Videos",
@@ -517,16 +524,17 @@ class AppStrings private constructor(
             "why_safe_junk_trashed" to "Expired MediaStore .trashed orphan (>30 days) that failed automatic OS cleanup.",
             "why_safe_junk_thumbnail" to "Gallery thumbnail cache — Android regenerates active thumbnails automatically.",
             "why_safe_junk_log" to "Temporary log or crash dump not required for normal app data or logins.",
-            "why_safe_app_corpse" to "Owning package is no longer installed on this phone; moves to .ClearMyTrash first for 1-tap restore.",
+            "why_safe_junk_backup" to "A backup file. It may be the only copy, so it is not selected for you.",
+            "why_safe_app_corpse" to "This app is no longer installed. Look inside first: the folder may hold photos or recordings you want to keep.",
             "why_safe_empty_folder" to "Contains zero files across all nested subdirectories and lies outside protected system roots.",
             "why_safe_dup_original" to "Oldest original file — kept unchecked automatically so at least one copy always remains.",
             "why_safe_dup_copy" to "Bit-for-bit full SHA-256 duplicate of your preserved original file.",
             "why_safe_burst_best" to "Sharpest photo in this camera burst — kept unchecked automatically.",
             "why_safe_burst_alt" to "Softer burst frame; the sharpest shot in this cluster remains untouched.",
             "why_safe_blurry" to "Low 2D Laplacian focus score — kept unchecked so you can review before quarantining.",
-            "why_safe_msg_sent" to "Redundant Sent/ copy; your original capture in DCIM/Camera stays untouched.",
+            "why_safe_msg_sent" to "Files you sent. A photo taken inside the chat app exists only here, so nothing is selected for you.",
             "why_safe_msg_statuses" to "Ephemeral 24-hour .Statuses story cache; never touches personal received photos.",
-            "why_safe_msg_stickers" to "Cached sticker/GIF pack assets; chats stay intact.",
+            "why_safe_msg_stickers" to "Stickers and GIFs from your chats. Some cannot be downloaded again, so nothing is selected for you.",
             "why_safe_msg_opt_in" to "Opt-in chat media — kept unchecked so you can review voice notes or videos first.",
             "why_safe_screenshot" to "Opt-in aged capture or screen recording — kept unchecked for manual review.",
             "why_safe_large_video" to "Opt-in 100 MB+ video — kept unchecked and moves to .ClearMyTrash if selected.",

@@ -24,17 +24,22 @@ class SmartCareScanner(
     private val apkMetadataReader: ApkMetadataReader = ApkMetadataReader { null },
     private val installedPackagesProvider: InstalledPackagesProvider = InstalledPackagesProvider { emptyMap() },
     private val exclusionStore: ExclusionStore? = null,
-    private val strings: AppStrings = AppStrings.DefaultEnglish
+    private val strings: AppStrings = AppStrings.DefaultEnglish,
+    private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
 
-    fun scan(storageRoot: File): List<CleanupItem> {
+    /**
+     * @param seesAllFiles false when the app only has access to photos and videos. Android then hides
+     * other files, so a folder full of documents would look empty.
+     */
+    fun scan(storageRoot: File, seesAllFiles: Boolean = true): List<CleanupItem> {
         if (!storageRoot.exists() || !storageRoot.isDirectory) return emptyList()
         val installed = installedPackagesProvider.installedPackages()
         val results = mutableListOf<CleanupItem>()
 
         results += scanApkInstallers(storageRoot, installed)
         results += scanExpendableJunk(storageRoot)
-        results += scanEmptyDirectories(storageRoot)
+        if (seesAllFiles) results += scanEmptyDirectories(storageRoot)
 
         return results.sortedByDescending { it.sizeBytes }
     }
@@ -110,7 +115,7 @@ class SmartCareScanner(
             File(storageRoot, "Movies/.thumbnails")
         )
         for (thumbDir in thumbnailCandidates) {
-            if (thumbDir.exists() && thumbDir.isDirectory && !isExcluded(thumbDir.absolutePath)) {
+            if (thumbDir.isDirectory && exclusionStore?.protects(thumbDir.absolutePath) != true) {
                 val files = thumbDir.listFiles()?.filter { it.isFile }.orEmpty()
                 val totalBytes = files.sumOf { it.length() }
                 if (totalBytes > 0L) {
@@ -142,10 +147,10 @@ class SmartCareScanner(
 
             val nameLower = file.name.lowercase()
             val ext = file.extension.lowercase()
-            val isCrashDump = nameLower.startsWith("crash_") ||
-                nameLower.startsWith("hs_err_pid") ||
-                nameLower.endsWith(".dmp") ||
-                nameLower.endsWith(".hprof")
+            // The name alone proves little: "crash_course_notes.pdf" is not a crash dump.
+            val isCrashDump = nameLower.startsWith("hs_err_pid") ||
+                ext in DUMP_EXTENSIONS ||
+                (nameLower.startsWith("crash_") && ext == "log")
             val isJunkExt = ext in JUNK_EXTENSIONS
 
             if ((isJunkExt || isCrashDump) && file.length() > 0L) {
@@ -169,11 +174,22 @@ class SmartCareScanner(
                     ),
                     strings = strings,
                     isDirectory = false,
-                    checkedByDefault = true
+                    checkedByDefault = isRebuildable(storageRoot, file, kind)
                 )
             }
         }
         return items.sortedByDescending { it.sizeBytes }
+    }
+
+    /**
+     * Logs, temporary files and crash dumps are written again when needed. Backups may be the only
+     * copy, a fresh file may still be in use, and what lies in Documents was put there by a person.
+     */
+    private fun isRebuildable(storageRoot: File, file: File, kind: JunkFileKind): Boolean {
+        val inDocuments = file.absolutePath.startsWith("${storageRoot.absolutePath}/Documents/", ignoreCase = true)
+        return kind != JunkFileKind.BACKUP_REMNANT &&
+            !inDocuments &&
+            clockMs() - file.lastModified() >= MIN_JUNK_AGE_MS
     }
 
     /**
@@ -197,9 +213,9 @@ class SmartCareScanner(
             val childEmptyCandidates = mutableListOf<Pair<File, Int>>()
 
             for (child in children) {
-                if (child.isFile) {
+                if (!child.isDirectory) {
                     allChildrenEmpty = false
-                } else if (child.isDirectory) {
+                } else {
                     val (childEmpty, childNested) = evaluateBottomUp(child, depth + 1)
                     if (childEmpty) {
                         nestedCount += 1 + childNested
@@ -290,6 +306,8 @@ class SmartCareScanner(
     companion object {
         val APK_EXTENSIONS = setOf("apk", "apks", "xapk")
         val JUNK_EXTENSIONS = setOf("tmp", "temp", "log", "bak", "old")
+        val DUMP_EXTENSIONS = setOf("dmp", "hprof")
+        const val MIN_JUNK_AGE_MS = 24L * 3_600_000L
         val STANDARD_TOP_LEVEL_DIRS = setOf(
             "Android",
             "DCIM",

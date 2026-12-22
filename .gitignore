@@ -23,3 +23,7 @@ Thumbs.db
 
 # Dist / local release staging
 dist/
+
+# Personal AI assistant settings. The shared ones in .claude/ are tracked.
+.claude/settings.local.json
+CLAUDE.local.md

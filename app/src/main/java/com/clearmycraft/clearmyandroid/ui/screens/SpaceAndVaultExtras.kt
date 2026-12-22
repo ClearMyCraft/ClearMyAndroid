@@ -129,7 +129,9 @@ fun SystemBucketExplainerCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = ByteFormatter.format(bucket.estimatedBytes),
+                    text = ByteFormatter.format(bucket.estimatedBytes).let { size ->
+                        if (bucket.isGuess) stringResource(R.string.lens_bucket_estimate_format, size) else size
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     color = if (bucket.isActionable) palette.primary else TextSecondary,
                     fontWeight = FontWeight.Bold
