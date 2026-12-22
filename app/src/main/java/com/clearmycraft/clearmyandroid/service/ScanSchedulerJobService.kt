@@ -98,7 +98,7 @@ class ScanSchedulerJobService : JobService() {
                 AndroidPlatformAdapters.hasPartialMediaAccess(context)
             ) {
                 val smart = SmartCareScanner(apkReader, pkgProvider, exclusions, strings)
-                    .scan(root)
+                    .scan(root, seesAllFiles = AndroidPlatformAdapters.hasFullStorageAccess(context))
                     .filter { it.checkedByDefault }
                     .sumOf { it.sizeBytes }
                 val corpses = CorpseScanner(pkgProvider, exclusions, strings)

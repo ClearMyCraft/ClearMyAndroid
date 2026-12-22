@@ -100,9 +100,9 @@ enum class MessagingMediaBucket(
     val safeDefaultCheck: Boolean,
     val safetyToken: String
 ) {
-    SENT_COPIES("Sent Duplicate Copy", true, "sent"),
+    SENT_COPIES("Sent Files", false, "sent"),
     HIDDEN_STATUSES("Hidden .Statuses Cache", true, "statuses"),
-    STICKERS_GIFS("Stickers & GIF Cache", true, "sticker"),
+    STICKERS_GIFS("Stickers & GIFs", false, "sticker"),
     VOICE_NOTES("Voice Notes & Audio", false, "voice"),
     LARGE_CHAT_VIDEOS("Chat Videos", false, "video")
 }
@@ -229,7 +229,7 @@ sealed interface CleanupItemSpec {
                 title = strings.get(R.string.item_title_leftover_media_format, "item_title_leftover_media_format", appLabel),
                 subtitle = subtitle,
                 badge = strings.get(R.string.badge_verified_corpse, "badge_verified_corpse"),
-                safetyReason = strings.safetyReason(CleanupCategory.APP_CORPSES, "corpse", true)
+                safetyReason = strings.safetyReason(CleanupCategory.APP_CORPSES, "corpse", false)
             )
         }
     }
@@ -257,7 +257,7 @@ sealed interface CleanupItemSpec {
                     primaryPkg
                 ),
                 badge = badge,
-                safetyReason = strings.safetyReason(CleanupCategory.APP_CORPSES, "corpse", isVerifiedReverseDomain)
+                safetyReason = strings.safetyReason(CleanupCategory.APP_CORPSES, "corpse", false)
             )
         }
     }
@@ -309,7 +309,11 @@ sealed interface CleanupItemSpec {
                 title = fileName,
                 subtitle = relPath,
                 badge = kind.localizedBadge(strings),
-                safetyReason = strings.safetyReason(CleanupCategory.EXPENDABLE_JUNK, "log", true)
+                safetyReason = strings.safetyReason(
+                    CleanupCategory.EXPENDABLE_JUNK,
+                    if (kind == JunkFileKind.BACKUP_REMNANT) "backup" else "log",
+                    kind != JunkFileKind.BACKUP_REMNANT
+                )
             )
         }
     }

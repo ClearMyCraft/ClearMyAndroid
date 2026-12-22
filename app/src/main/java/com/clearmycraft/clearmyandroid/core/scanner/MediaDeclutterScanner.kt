@@ -73,6 +73,8 @@ class MediaDeclutterScanner(
     fun findExactDuplicateGroups(storageRoot: File): List<DuplicateGroup> {
         val candidates = mutableListOf<File>()
         walkMediaFiles(storageRoot, maxDepth = 6) { file ->
+            // Apps expect their own files in Android/media and in hidden folders, copies included.
+            if (isInsideAppFolder(storageRoot, file)) return@walkMediaFiles
             if (file.length() >= minDuplicateBytes && !isExcluded(file.absolutePath)) {
                 candidates += file
             }
@@ -261,7 +263,7 @@ class MediaDeclutterScanner(
                     ),
                     strings = strings,
                     isDirectory = false,
-                    checkedByDefault = true,
+                    checkedByDefault = isSameMoment(best, alt, dist),
                     duplicateGroupId = "burst-$hashHex"
                 )
             }
@@ -374,6 +376,25 @@ class MediaDeclutterScanner(
         return messagingCleanerScanner.scan(storageRoot)
     }
 
+    /**
+     * The sharper photo can stand in for this one only when it looks the same and was taken within
+     * seconds. Two pages of a document also look alike, and both are needed.
+     */
+    private fun isSameMoment(
+        best: PerceptualHasher.PhotoAnalysis,
+        other: PerceptualHasher.PhotoAnalysis,
+        distance: Int
+    ): Boolean {
+        val gapMs = kotlin.math.abs(best.file.lastModified() - other.file.lastModified())
+        return distance <= maxDHashHammingDistance && gapMs <= SAME_MOMENT_MS
+    }
+
+    private fun isInsideAppFolder(root: File, file: File): Boolean {
+        val rel = file.absolutePath.removePrefix(root.absolutePath).trimStart('/')
+        return rel.startsWith("Android/", ignoreCase = true) ||
+            rel.substringBeforeLast('/', "").split('/').any { it.startsWith(".") }
+    }
+
     private fun isScreenRecordingFile(root: File, file: File): Boolean {
         val rel = ByteFormatter.shortenPath(file.absolutePath, root.absolutePath).lowercase()
         val name = file.name.lowercase()
@@ -409,6 +430,7 @@ class MediaDeclutterScanner(
 
     companion object {
         const val PARTIAL_WINDOW_BYTES = 16 * 1024 // 16 KB head + 16 KB tail
+        const val SAME_MOMENT_MS = 10_000L
         const val DEFAULT_LARGE_VIDEO_BYTES = 100L * 1024L * 1024L // 100 MB
 
         val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "mov", "webm", "avi", "3gp", "m4v")

@@ -119,6 +119,8 @@ import com.clearmycraft.clearmyandroid.ui.theme.TextPrimary
 import com.clearmycraft.clearmyandroid.ui.theme.TextSecondary
 import com.clearmycraft.clearmyandroid.ui.theme.auroraPaletteFor
 
+private val PermanentDeleteRed = Color(0xFFE11D48)
+
 @Composable
 fun ClearMyAppScreen(
     state: ClearMyUiState,
@@ -173,6 +175,16 @@ fun ClearMyAppScreen(
 ) {
     val palette = auroraPaletteFor(state.activeSection, state.activeVaultSubTab)
     var confirmEmptyTrash by remember { mutableStateOf(false) }
+    var confirmMoveToTrash by remember { mutableStateOf(false) }
+    var entryToDelete by remember { mutableStateOf<QuarantineEntry?>(null) }
+
+    val activeCleanupItems = when (state.activeSection) {
+        AppSection.SMART_CARE -> state.snapshot?.smartCareItems.orEmpty()
+        AppSection.DECLUTTER -> state.snapshot?.declutterItems.orEmpty()
+        else -> emptyList()
+    }
+    val selectedInSection = activeCleanupItems.filter { it.id in state.checkedItemIds }
+    val selectedBytes = selectedInSection.sumOf { it.sizeBytes }
 
     AuroraBackdrop(section = state.activeSection, vaultSubTab = state.activeVaultSubTab) {
         Scaffold(
@@ -196,14 +208,6 @@ fun ClearMyAppScreen(
                         .background(ObsidianElevated.copy(alpha = 0.94f))
                         .navigationBarsPadding()
                 ) {
-                    val activeCleanupItems = when (state.activeSection) {
-                        AppSection.SMART_CARE -> state.snapshot?.smartCareItems.orEmpty()
-                        AppSection.DECLUTTER -> state.snapshot?.declutterItems.orEmpty()
-                        else -> emptyList()
-                    }
-                    val selectedInSection = activeCleanupItems.filter { it.id in state.checkedItemIds }
-                    val selectedBytes = selectedInSection.sumOf { it.sizeBytes }
-
                     AnimatedVisibility(visible = selectedInSection.isNotEmpty()) {
                         Box(
                             modifier = Modifier
@@ -211,7 +215,7 @@ fun ClearMyAppScreen(
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             Button(
-                                onClick = { onQuarantineSelected(state.activeSection) },
+                                onClick = { confirmMoveToTrash = true },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(52.dp),
@@ -744,7 +748,7 @@ fun ClearMyAppScreen(
                                             entry = entry,
                                             palette = palette,
                                             onRestore = { onRestoreQuarantine(entry) },
-                                            onDelete = { onDeleteQuarantinePermanently(entry) }
+                                            onDelete = { entryToDelete = entry }
                                         )
                                     }
                                 }
@@ -769,37 +773,48 @@ fun ClearMyAppScreen(
         }
     }
 
+    if (confirmMoveToTrash) {
+        ConfirmDialog(
+            title = stringResource(R.string.dialog_move_trash_title),
+            body = stringResource(
+                R.string.dialog_move_trash_body,
+                selectedInSection.size,
+                ByteFormatter.format(selectedBytes)
+            ),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
+            confirmColor = palette.primary,
+            onConfirm = { onQuarantineSelected(state.activeSection) },
+            onDismiss = { confirmMoveToTrash = false }
+        )
+    }
+
+    entryToDelete?.let { entry ->
+        ConfirmDialog(
+            title = stringResource(R.string.dialog_delete_entry_title),
+            body = stringResource(
+                R.string.dialog_delete_entry_body,
+                entry.title,
+                ByteFormatter.format(entry.sizeBytes)
+            ),
+            confirmLabel = stringResource(R.string.cd_delete_permanently),
+            confirmColor = PermanentDeleteRed,
+            onConfirm = { onDeleteQuarantinePermanently(entry) },
+            onDismiss = { entryToDelete = null }
+        )
+    }
+
     if (confirmEmptyTrash) {
-        AlertDialog(
-            onDismissRequest = { confirmEmptyTrash = false },
-            containerColor = ObsidianElevated,
-            title = { Text(stringResource(R.string.dialog_empty_trash_title), color = TextPrimary) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.dialog_empty_trash_body,
-                        state.quarantineEntries.size,
-                        ByteFormatter.format(state.quarantineEntries.sumOf { it.sizeBytes })
-                    ),
-                    color = TextSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmEmptyTrash = false
-                        onEmptyTrash()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
-                ) {
-                    Text(stringResource(R.string.action_empty_permanently))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmEmptyTrash = false }) {
-                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
-                }
-            }
+        ConfirmDialog(
+            title = stringResource(R.string.dialog_empty_trash_title),
+            body = stringResource(
+                R.string.dialog_empty_trash_body,
+                state.quarantineEntries.size,
+                ByteFormatter.format(state.quarantineEntries.sumOf { it.sizeBytes })
+            ),
+            confirmLabel = stringResource(R.string.action_empty_permanently),
+            confirmColor = PermanentDeleteRed,
+            onConfirm = onEmptyTrash,
+            onDismiss = { confirmEmptyTrash = false }
         )
     }
 
@@ -1532,6 +1547,39 @@ private fun InstalledAppCard(
             }
         }
     }
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    confirmColor: Color,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianElevated,
+        title = { Text(title, color = TextPrimary) },
+        text = { Text(body, color = TextSecondary) },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onDismiss()
+                    onConfirm()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = confirmColor)
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), color = TextSecondary)
+            }
+        }
+    )
 }
 
 @Composable

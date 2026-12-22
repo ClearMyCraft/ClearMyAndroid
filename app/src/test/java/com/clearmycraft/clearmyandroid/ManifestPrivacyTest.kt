@@ -65,6 +65,20 @@ class ManifestPrivacyTest {
     }
 
     @Test
+    fun `nothing is copied off the phone by backups or transfers`() {
+        val manifest = locateManifest()
+        val rawXml = manifest.readText(Charsets.UTF_8)
+        assertTrue(rawXml.contains("android:allowBackup=\"false\""))
+        assertTrue(rawXml.contains("android:dataExtractionRules=\"@xml/data_extraction_rules\""))
+
+        val rules = File(manifest.parentFile, "res/xml/data_extraction_rules.xml").readText(Charsets.UTF_8)
+        for (domain in listOf("root", "file", "database", "sharedpref", "external")) {
+            val excluded = Regex("<exclude domain=\"$domain\" path=\"\\.\" />").findAll(rules).count()
+            assertEquals("$domain must be left out of cloud backups and transfers", 2, excluded)
+        }
+    }
+
+    @Test
     fun `manifest declares offline storage shield listener and share clean targets`() {
         val manifestFile = locateManifest()
         val rawXml = manifestFile.readText(Charsets.UTF_8)

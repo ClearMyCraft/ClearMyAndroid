@@ -32,7 +32,7 @@ import com.clearmycraft.clearmyandroid.core.safety.CleanedHistoryItem
 import com.clearmycraft.clearmyandroid.core.safety.CleanupHistoryStore
 import com.clearmycraft.clearmyandroid.core.safety.CleanupSessionRecord
 import com.clearmycraft.clearmyandroid.core.safety.ExclusionStore
-import com.clearmycraft.clearmyandroid.core.safety.TrashQuarantineManager
+import com.clearmycraft.clearmyandroid.core.safety.LastCopyGuard
 import com.clearmycraft.clearmyandroid.core.scanner.AppManagerScanner
 import com.clearmycraft.clearmyandroid.core.scanner.CorpseScanner
 import com.clearmycraft.clearmyandroid.core.scanner.MediaDeclutterScanner
@@ -139,7 +139,7 @@ data class ClearMyUiState(
 class ClearMyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val exclusionStore = ExclusionStore(AndroidPlatformAdapters.exclusionsFile(application))
-    private val quarantineManager = TrashQuarantineManager(AndroidPlatformAdapters.quarantineDirectory(application))
+    private val quarantineManager = AndroidPlatformAdapters.trashManager(application)
     private val pushAuditStore = PushAuditStore(AndroidPlatformAdapters.pushAuditFile(application))
     private val scheduleStore = PreviewScheduleStore(AndroidPlatformAdapters.scheduleConfigFile(application))
     private val historyStore = CleanupHistoryStore(AndroidPlatformAdapters.cleanupHistoryFile(application))
@@ -670,6 +670,11 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun squeezeSelectedPhoto(uri: Uri) {
+        // Demo mode never touches a real photo.
+        if (_uiState.value.isDemoMode) {
+            simulateDemoPhotoSqueeze()
+            return
+        }
         viewModelScope.launch {
             val ctx = getApplication<Application>()
             val strings = activeStrings()
@@ -1035,7 +1040,10 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
                     it.copy(scanProgress = buildStageProgress("scan_stage_smart_care", root.absolutePath, 0.18f, activeStrings()))
                 }
                 val smartScanner = SmartCareScanner(apkReader, pkgProvider, exclusionStore, strings)
-                val baseSmartItems = smartScanner.scan(root)
+                val baseSmartItems = smartScanner.scan(
+                    root,
+                    seesAllFiles = AndroidPlatformAdapters.hasFullStorageAccess(getApplication())
+                )
 
                 _uiState.update {
                     it.copy(scanProgress = buildStageProgress("scan_stage_corpse_bugs", "Android/media", 0.38f, activeStrings()))
@@ -1177,6 +1185,10 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     fun addManualPathExclusion(path: String) {
         val clean = path.trim()
         if (clean.isBlank()) return
+        if (_uiState.value.isDemoMode) {
+            _uiState.update { it.copy(excludedPaths = it.excludedPaths + clean) }
+            return
+        }
         exclusionStore.addPath(clean)
         _uiState.update {
             it.copy(excludedPaths = exclusionStore.excludedPaths())
@@ -1184,17 +1196,13 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun removePathExclusion(path: String) {
-        exclusionStore.removePath(path)
-        _uiState.update {
-            it.copy(excludedPaths = exclusionStore.excludedPaths() - path)
-        }
+        if (!_uiState.value.isDemoMode) exclusionStore.removePath(path)
+        _uiState.update { it.copy(excludedPaths = it.excludedPaths - path) }
     }
 
     fun removePackageExclusion(pkg: String) {
-        exclusionStore.removePackage(pkg)
-        _uiState.update {
-            it.copy(excludedPackages = exclusionStore.excludedPackages() - pkg)
-        }
+        if (!_uiState.value.isDemoMode) exclusionStore.removePackage(pkg)
+        _uiState.update { it.copy(excludedPackages = it.excludedPackages - pkg) }
     }
 
     fun quarantineSelectedForSection(section: AppSection) {
@@ -1205,6 +1213,8 @@ class ClearMyViewModel(application: Application) : AndroidViewModel(application)
             AppSection.DECLUTTER -> snap.declutterItems
             else -> emptyList()
         }.filter { it.id in state.checkedItemIds }
+            .let { selected -> LastCopyGuard.keepLastCopies(selected, snap.allCleanupItems) }
+            .filterNot { !state.isDemoMode && exclusionStore.protects(it.path, it.associatedPackage) }
 
         if (candidates.isEmpty()) return
 

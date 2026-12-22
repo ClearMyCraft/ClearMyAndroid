@@ -165,4 +165,14 @@ class ShieldPushAndWebApkTest {
         assertEquals("device-protection-renew.top", found.first().originDomain)
         assertEquals(PushRiskSeverity.CRITICAL_SCAREWARE, found.first().severity)
     }
+
+    @Test
+    fun `recognizes the unsubscribe button in all six languages and nothing else`() {
+        listOf("Unsubscribe", "Cancelar suscripción", "Abmelden", "Se désabonner", "登録解除", "退订").forEach {
+            assertTrue(it, BrowserPushScanner.isUnsubscribeLabel(it))
+        }
+        listOf(null, "", "Open", "Block now for free", "Settings").forEach {
+            assertFalse(it.toString(), BrowserPushScanner.isUnsubscribeLabel(it))
+        }
+    }
 }

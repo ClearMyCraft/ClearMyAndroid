@@ -15,7 +15,9 @@ data class SystemBucketExplanation(
     val estimatedBytes: Long,
     val plainExplanation: String,
     val safeActionAdvice: String,
-    val isActionable: Boolean
+    val isActionable: Boolean,
+    /** Android does not tell apps this size. It is our split of what is left over, not a measurement. */
+    val isGuess: Boolean = false
 )
 
 data class StorageBugFinding(
@@ -73,7 +75,6 @@ data class StorageBugFinding(
  * and hidden `.nomedia` messaging caches.
  */
 class SystemStorageExplainer(
-    private val trashedOrphanMinAgeMs: Long = 30L * 24L * 3_600_000L,
     private val oversizedThumbnailsThresholdBytes: Long = 200L * 1024L * 1024L,
     private val clockMs: () -> Long = { System.currentTimeMillis() },
     private val strings: AppStrings = AppStrings.DefaultEnglish
@@ -104,6 +105,7 @@ class SystemStorageExplainer(
                 id = "private-caches",
                 title = strings.get(R.string.bucket_private_caches_title, "bucket_private_caches_title"),
                 estimatedBytes = estimatedPrivateAppCaches,
+                isGuess = true,
                 plainExplanation = strings.get(R.string.bucket_private_caches_desc, "bucket_private_caches_desc"),
                 safeActionAdvice = strings.get(R.string.bucket_private_caches_advice, "bucket_private_caches_advice"),
                 isActionable = true
@@ -136,6 +138,7 @@ class SystemStorageExplainer(
                 id = "ota-ab-slots",
                 title = strings.get(R.string.bucket_ota_title, "bucket_ota_title"),
                 estimatedBytes = estimatedOtaAndAbSlots,
+                isGuess = true,
                 plainExplanation = strings.get(R.string.bucket_ota_desc, "bucket_ota_desc"),
                 safeActionAdvice = strings.get(R.string.bucket_ota_advice, "bucket_ota_advice"),
                 isActionable = false
@@ -144,6 +147,7 @@ class SystemStorageExplainer(
                 id = "core-os",
                 title = strings.get(R.string.bucket_core_os_title, "bucket_core_os_title"),
                 estimatedBytes = estimatedCoreOs,
+                isGuess = true,
                 plainExplanation = strings.get(R.string.bucket_core_os_desc, "bucket_core_os_desc"),
                 safeActionAdvice = strings.get(R.string.bucket_core_os_advice, "bucket_core_os_advice"),
                 isActionable = false
@@ -159,17 +163,15 @@ class SystemStorageExplainer(
         val findings = mutableListOf<StorageBugFinding>()
         val cleanupItems = mutableListOf<CleanupItem>()
         val now = clockMs()
-        val trashedCutoff = now - trashedOrphanMinAgeMs
 
         // 1. Lingering .trashed-* MediaStore orphan bug (Android 12–15)
         val lingeringTrashed = mutableListOf<File>()
         walkShared(storageRoot, maxDepth = 5) { file ->
             if (file.isFile && file.name.startsWith(".trashed-", ignoreCase = true)) {
-                val expiredByMtime = file.lastModified() <= trashedCutoff
-                val embeddedExpirySec = file.name.split('-').getOrNull(1)?.toLongOrNull()
-                val expiredByToken = embeddedExpirySec != null &&
-                    (embeddedExpirySec * 1000L) < (now - 7L * 24L * 3_600_000L)
-                if (expiredByMtime || expiredByToken) {
+                // The expiry date is in the name. The file date is when the photo was taken, so a
+                // photo moved to the Trash yesterday can look years old.
+                val expirySeconds = file.name.split('-').getOrNull(1)?.toLongOrNull()
+                if (expirySeconds != null && expirySeconds * 1000L < now - EXPIRY_GRACE_MS) {
                     lingeringTrashed += file
                 }
             }
@@ -253,6 +255,11 @@ class SystemStorageExplainer(
         }
 
         return findings to cleanupItems
+    }
+
+    companion object {
+        /** Android empties its Trash in a daily job, so give it a week before calling a file stuck. */
+        const val EXPIRY_GRACE_MS = 7L * 24L * 3_600_000L
     }
 
     private fun walkShared(root: File, maxDepth: Int, onFile: (File) -> Unit) {

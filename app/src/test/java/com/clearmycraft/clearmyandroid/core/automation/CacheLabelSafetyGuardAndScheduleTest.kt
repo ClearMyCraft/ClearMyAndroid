@@ -2,6 +2,7 @@ package com.clearmycraft.clearmyandroid.core.automation
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +59,28 @@ class CacheLabelSafetyGuardAndScheduleTest {
         assertTrue(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Storage"))
         assertFalse(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Clear storage"))
         assertFalse(CacheLabelSafetyGuard.isSafeStorageSubmenuRow("Manage storage"))
+    }
+
+    @Test
+    fun `a row is tapped only when all of its text says Clear cache`() {
+        assertTrue(CacheLabelSafetyGuard.isSafeClickTarget(listOf(null, "Clear cache", "")))
+        assertFalse(CacheLabelSafetyGuard.isSafeClickTarget(listOf("Clear cache", "Clear data")))
+        assertFalse(CacheLabelSafetyGuard.isSafeClickTarget(listOf(null, "")))
+    }
+
+    @Test
+    fun `a cache session ends by itself when it stalls`() {
+        val start = 1_000_000L
+        CacheAutomationCoordinator.startSession(listOf("com.a", "com.b"), nowMs = start)
+        val firstDone = start + CacheAutomationCoordinator.STEP_TIMEOUT_MS - 1
+        assertEquals("com.a", CacheAutomationCoordinator.currentSession(firstDone)?.currentPackage)
+
+        CacheAutomationCoordinator.markCurrentPackageClearedAndAdvance(nowMs = firstDone)
+        assertEquals("com.b", CacheAutomationCoordinator.currentSession(firstDone + 1)?.currentPackage)
+
+        val stalled = firstDone + CacheAutomationCoordinator.STEP_TIMEOUT_MS
+        assertNull(CacheAutomationCoordinator.currentSession(stalled))
+        assertNull(CacheAutomationCoordinator.session.value)
     }
 
     @Test

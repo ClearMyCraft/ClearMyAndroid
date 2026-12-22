@@ -9,7 +9,7 @@ plugins {
 
 val appVersionName: String = System.getenv("APP_VERSION_NAME")
     ?.takeIf { it.isNotBlank() }
-    ?: "0.2.1"
+    ?: "0.3.0"
 
 val appVersionCode: Int = System.getenv("APP_VERSION_CODE")
     ?.toIntOrNull()

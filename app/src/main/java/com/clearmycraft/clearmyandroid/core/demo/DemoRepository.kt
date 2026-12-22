@@ -107,7 +107,7 @@ object DemoRepository {
                 ),
                 strings = strings,
                 isDirectory = true,
-                checkedByDefault = true,
+                checkedByDefault = false,
                 associatedPackage = "com.activision.callofduty.shooter"
             ),
             CleanupItem.fromSpec(
@@ -125,7 +125,7 @@ object DemoRepository {
                 ),
                 strings = strings,
                 isDirectory = true,
-                checkedByDefault = true,
+                checkedByDefault = false,
                 associatedPackage = "com.lemon.lvoverseas"
             ),
             CleanupItem.fromSpec(
@@ -369,7 +369,7 @@ object DemoRepository {
                 ),
                 strings = strings,
                 isDirectory = true,
-                checkedByDefault = true
+                checkedByDefault = false
             ),
             CleanupItem.fromSpec(
                 id = "demo-msg-statuses",
@@ -403,7 +403,7 @@ object DemoRepository {
                 ),
                 strings = strings,
                 isDirectory = true,
-                checkedByDefault = true
+                checkedByDefault = false
             ),
             CleanupItem.fromSpec(
                 id = "demo-msg-voice",

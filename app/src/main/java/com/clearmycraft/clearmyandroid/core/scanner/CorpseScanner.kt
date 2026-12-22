@@ -13,6 +13,9 @@ import java.io.File
  * Cross-references shared storage directories (`Android/media/<pkg>`, `Download/<App>`,
  * `Pictures/<App>`, `Movies/<App>`, `Documents/<App>`, and top-level vendor directories)
  * against currently installed package names and a strict system/OS allowlist.
+ *
+ * Nothing found here is selected by default. The app is gone, but its folder may hold photos,
+ * recordings or chat backups that exist nowhere else.
  */
 class CorpseScanner(
     private val installedPackagesProvider: InstalledPackagesProvider,
@@ -28,6 +31,9 @@ class CorpseScanner(
     fun scan(storageRoot: File): List<CleanupItem> {
         if (!storageRoot.exists() || !storageRoot.isDirectory) return emptyList()
         val installedLower = installedPackagesProvider.installedPackages().keys.map { it.lowercase() }.toSet()
+        // Every phone has apps. An empty list means Android did not answer, and then every folder
+        // would look like it belongs to an app that is gone.
+        if (installedLower.isEmpty()) return emptyList()
         val corpses = mutableListOf<CleanupItem>()
         val seenPaths = hashSetOf<String>()
 
@@ -41,7 +47,7 @@ class CorpseScanner(
                 if (!PACKAGE_NAME_REGEX.matches(pkgLower)) return@forEach
                 if (isSystemAllowlistedPackage(pkgLower)) return@forEach
                 if (pkgLower in installedLower) return@forEach
-                if (exclusionStore?.isExcluded(pkgDir.absolutePath, pkgLower) == true) return@forEach
+                if (exclusionStore?.protects(pkgDir.absolutePath, pkgLower) == true) return@forEach
 
                 val size = computeDirBytes(pkgDir)
                 val count = countFiles(pkgDir)
@@ -62,7 +68,7 @@ class CorpseScanner(
                         ),
                         strings = strings,
                         isDirectory = true,
-                        checkedByDefault = true,
+                        checkedByDefault = false,
                         associatedPackage = pkgLower
                     )
                 }
@@ -100,7 +106,7 @@ class CorpseScanner(
                 if (candidatePackages != null) {
                     val isAnyInstalled = candidatePackages.any { it.lowercase() in installedLower }
                     val primaryPkg = candidatePackages.first()
-                    if (!isAnyInstalled && exclusionStore?.isExcluded(candidateDir.absolutePath, primaryPkg) != true) {
+                    if (!isAnyInstalled && exclusionStore?.protects(candidateDir.absolutePath, primaryPkg) != true) {
                         val size = computeDirBytes(candidateDir)
                         val count = countFiles(candidateDir)
                         if (size > 0L && seenPaths.add(candidateDir.absolutePath)) {
@@ -121,7 +127,7 @@ class CorpseScanner(
                                 ),
                                 strings = strings,
                                 isDirectory = true,
-                                checkedByDefault = isReverseDomainFolder,
+                                checkedByDefault = false,
                                 associatedPackage = primaryPkg
                             )
                         }

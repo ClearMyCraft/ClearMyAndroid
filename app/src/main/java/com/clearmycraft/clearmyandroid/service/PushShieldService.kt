@@ -45,12 +45,7 @@ class PushShieldService : NotificationListenerService() {
             ?: extras?.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()
 
         val unsubscribeAction = notification.actions?.firstOrNull { action ->
-            val label = action.title?.toString()?.trim()?.lowercase().orEmpty()
-            action.actionIntent != null && (
-                label.contains("unsubscribe") ||
-                    label == "turn off" ||
-                    label == "block"
-                )
+            action.actionIntent != null && BrowserPushScanner.isUnsubscribeLabel(action.title)
         }
 
         val store = PushAuditStore(AndroidPlatformAdapters.pushAuditFile(applicationContext))

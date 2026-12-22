@@ -8,6 +8,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -48,6 +49,7 @@ import java.io.File
 object AndroidPlatformAdapters {
 
     const val SHIZUKU_PACKAGE_ID = "moe.shizuku.privileged.api"
+    private const val LOCAL_PICKER_PROVIDER = "com.android.providers.media.photopicker"
 
     data class ScrubShareOutcome(
         val chooserIntent: Intent,
@@ -62,6 +64,11 @@ object AndroidPlatformAdapters {
         return context.getExternalFilesDir(".ClearMyTrash")
             ?: File(context.filesDir, ".ClearMyTrash")
     }
+
+    fun trashManager(context: Context): TrashQuarantineManager = TrashQuarantineManager(
+        quarantineRoot = quarantineDirectory(context),
+        recoveredFilesDir = File(sharedStorageRoot(), "Download/ClearMyAndroid")
+    )
 
     fun exclusionsFile(context: Context): File = File(context.filesDir, "exclusions.json")
 
@@ -556,19 +563,9 @@ object AndroidPlatformAdapters {
         strings: AppStrings = AppStrings.fromContext(context)
     ): Result<MediaSqueezer.SqueezeResult> {
         return runCatching {
-            val directPath = resolveFileSystemPath(context, sourceUri)
-            val targetFile = if (directPath != null && directPath.exists() && directPath.canWrite()) {
-                directPath
-            } else {
-                // Stage inside shared Pictures/ClearMySqueezed so original is safely quarantined
-                val displayName = resolveDisplayName(context, sourceUri)
-                val outDir = File(sharedStorageRoot(), "Pictures/ClearMySqueezed").apply { mkdirs() }
-                val staged = File(outDir, displayName)
-                val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
-                    ?: error(strings.get(R.string.error_unable_read_image, "error_unable_read_image"))
-                staged.writeBytes(bytes)
-                staged
-            }
+            // Squeezing a copy would leave the original in place and use more space, not less.
+            val targetFile = resolveOriginalPhoto(context, sourceUri)
+                ?: error(strings.get(R.string.squeezer_err_no_original, "squeezer_err_no_original"))
             MediaSqueezer(quarantineManager = quarantineManager, strings = strings).squeezePhoto(
                 sourceFile = targetFile,
                 qualityPercent = 80,
@@ -692,6 +689,26 @@ object AndroidPlatformAdapters {
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 }
         }.getOrNull() ?: uri.lastPathSegment ?: "selected_photo.jpg"
+    }
+
+    /**
+     * The photo's own file, or null when the app cannot reach it. Android's pickers hand out a
+     * read-only stand-in, so the original is looked up by the media id at the end of the address and
+     * must have the same size as what was picked.
+     */
+    private fun resolveOriginalPhoto(context: Context, uri: Uri): File? {
+        val direct = resolveFileSystemPath(context, uri)
+        if (direct != null && !direct.path.contains("/.transforms/") && direct.isFile && direct.canWrite()) {
+            return direct
+        }
+        val isLocalMedia = uri.authority == "com.android.providers.media.documents" ||
+            (uri.authority == MediaStore.AUTHORITY && LOCAL_PICKER_PROVIDER in uri.pathSegments)
+        val mediaId = uri.lastPathSegment?.substringAfterLast(':')?.toLongOrNull()
+        if (!isLocalMedia || mediaId == null) return null
+        val mediaUri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId)
+        val original = resolveFileSystemPath(context, mediaUri) ?: return null
+        val pickedSize = context.contentResolver.openInputStream(uri)?.use { it.readBytes().size.toLong() }
+        return original.takeIf { it.isFile && it.canWrite() && it.length() == pickedSize }
     }
 
     private fun resolveFileSystemPath(context: Context, uri: Uri): File? {

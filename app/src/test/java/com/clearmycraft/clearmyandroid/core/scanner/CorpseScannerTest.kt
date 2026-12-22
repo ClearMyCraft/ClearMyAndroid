@@ -58,7 +58,7 @@ class CorpseScannerTest {
         assertEquals(1, corpses.size)
         assertEquals(uninstalledCorpse.absolutePath, corpses.first().path)
         assertEquals("Verified Corpse", corpses.first().badge)
-        assertTrue(corpses.first().checkedByDefault)
+        assertFalse("A leftover folder may hold the only copy of a photo", corpses.first().checkedByDefault)
     }
 
     @Test
@@ -78,12 +78,45 @@ class CorpseScannerTest {
         }
 
         val corpses = CorpseScanner(
-            installedPackagesProvider = InstalledPackagesProvider { emptyMap() },
+            installedPackagesProvider = InstalledPackagesProvider { oneInstalledApp },
             exclusionStore = exclusions
         ).scan(root)
 
         assertEquals(1, corpses.size)
         assertEquals(tiktokDir.absolutePath, corpses.first().path)
         assertFalse(corpses.any { it.path == capcutDir.absolutePath })
+        assertFalse(corpses.any { it.checkedByDefault })
     }
+
+    @Test
+    fun `finds nothing when Android does not answer which apps are installed`() {
+        val root = tempFolder.newFolder("storage_no_answer")
+        File(root, "Android/media/org.telegram.messenger").apply {
+            mkdirs()
+            File(this, "voice.ogg").writeBytes(ByteArray(2048))
+        }
+
+        assertTrue(CorpseScanner(InstalledPackagesProvider { emptyMap() }).scan(root).isEmpty())
+    }
+
+    @Test
+    fun `leaves out a leftover folder that holds something excluded`() {
+        val root = tempFolder.newFolder("storage_nested_exclusion")
+        val keep = File(root, "Android/media/com.old.game/recordings").apply {
+            mkdirs()
+            File(this, "take1.mp4").writeBytes(ByteArray(2048))
+        }
+        val exclusions = ExclusionStore(File(tempFolder.root, "nested.json")).apply { addPath(keep.absolutePath) }
+
+        val corpses = CorpseScanner(
+            installedPackagesProvider = InstalledPackagesProvider { oneInstalledApp },
+            exclusionStore = exclusions
+        ).scan(root)
+
+        assertTrue(corpses.isEmpty())
+    }
+
+    private val oneInstalledApp = mapOf(
+        "org.fdroid.fdroid" to InstalledPackageMeta("org.fdroid.fdroid", "F-Droid", 1L, "1.0")
+    )
 }

@@ -113,4 +113,43 @@ class TrashQuarantineManagerTest {
         assertEquals(4096L, freed)
         assertTrue(manager.listEntries().isEmpty())
     }
+
+    @Test
+    fun `files stay restorable when the manifest is damaged`() {
+        val storage = tempFolder.newFolder("damaged_storage")
+        val trashDir = tempFolder.newFolder("damaged_trash")
+        val recovered = File(storage, "Download/ClearMyAndroid")
+        val manager = TrashQuarantineManager(trashDir, recoveredFilesDir = recovered)
+        val photo = File(storage, "IMG_1.jpg").apply { writeText("only copy") }
+        manager.quarantine(junk(photo)).getOrThrow()
+        File(trashDir, "manifest.json").writeText("not a list")
+
+        val entry = manager.listEntries().single()
+        assertEquals("RECOVERED", entry.categoryKey)
+        assertEquals("only copy", manager.restore(entry.id).getOrThrow().readText())
+        assertEquals("only copy", File(recovered, "IMG_1.jpg").readText())
+        assertTrue(File(trashDir, "manifest.damaged.json").exists())
+    }
+
+    @Test
+    fun `very long file names can be moved to the Trash and back`() {
+        val storage = tempFolder.newFolder("long_names")
+        val manager = TrashQuarantineManager(tempFolder.newFolder("long_trash"))
+        val file = File(storage, "a".repeat(240) + ".log").apply { writeText("log") }
+
+        val entry = manager.quarantine(junk(file)).getOrThrow()
+
+        assertTrue(entry.quarantinedFileName.endsWith(".log"))
+        assertEquals(file, manager.restore(entry.id).getOrThrow())
+    }
+
+    private fun junk(file: File) = CleanupItem(
+        id = file.name,
+        path = file.absolutePath,
+        title = file.name,
+        subtitle = "",
+        category = CleanupCategory.EXPENDABLE_JUNK,
+        sizeBytes = file.length(),
+        lastModifiedEpochMs = 0L
+    )
 }

@@ -249,6 +249,15 @@ object CacheLabelSafetyGuard {
     }
 
     /**
+     * True when everything written on a control says "Clear cache". A label is sometimes not clickable
+     * itself, and the row around it may also hold "Clear data".
+     */
+    fun isSafeClickTarget(labels: List<CharSequence?>): Boolean {
+        val written = labels.filter { normalize(it).isNotEmpty() }
+        return written.isNotEmpty() && written.all { isSafeClearCacheAction(it) }
+    }
+
+    /**
      * Returns true ONLY for navigating from the top-level App Info page into the
      * "Storage & cache" / "Storage" sub-page (never matches any "Clear ..." button).
      */

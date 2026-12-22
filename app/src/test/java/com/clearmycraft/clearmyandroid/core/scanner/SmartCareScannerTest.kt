@@ -99,11 +99,46 @@ class SmartCareScannerTest {
             File(this, "app_trace.log").writeBytes(ByteArray(1024))
             File(this, "crash_renderer.dmp").writeBytes(ByteArray(4096))
             File(this, "important_document.pdf").writeBytes(ByteArray(8192))
+            File(this, "crash_course.pdf").writeBytes(ByteArray(8192))
         }
 
-        val items = SmartCareScanner().scanExpendableJunk(root)
+        val items = scannerTwoDaysLater().scanExpendableJunk(root)
         assertEquals(3, items.size)
         assertTrue(items.all { it.category == CleanupCategory.EXPENDABLE_JUNK })
-        assertFalse(items.any { it.title == "important_document.pdf" })
+        assertTrue(items.all { it.checkedByDefault })
+        assertFalse(items.any { it.title.endsWith(".pdf") })
     }
+
+    @Test
+    fun `backups fresh files and anything in Documents are listed but not selected`() {
+        val root = tempFolder.newFolder("junk_defaults")
+        fun file(path: String) = File(root, path).apply {
+            parentFile.mkdirs()
+            writeBytes(ByteArray(1024))
+        }
+        file("Download/passwords.bak")
+        file("Download/phone.old")
+        file("Documents/diary.log")
+        val fresh = file("Download/export.tmp").apply { setLastModified(twoDaysLater - 60_000L) }
+
+        val items = scannerTwoDaysLater().scanExpendableJunk(root)
+
+        assertEquals(4, items.size)
+        assertTrue(items.any { it.path == fresh.absolutePath })
+        assertFalse(items.any { it.checkedByDefault })
+        assertTrue(items.first { it.title == "passwords.bak" }.safetyReason.contains("only copy"))
+    }
+
+    @Test
+    fun `empty folders are not judged when Android hides part of the storage`() {
+        val root = tempFolder.newFolder("partial_access")
+        File(root, "Download/Contracts").mkdirs()
+
+        assertEquals(1, SmartCareScanner().scan(root, seesAllFiles = true).size)
+        assertTrue(SmartCareScanner().scan(root, seesAllFiles = false).isEmpty())
+    }
+
+    private val twoDaysLater = System.currentTimeMillis() + 2L * 86_400_000L
+
+    private fun scannerTwoDaysLater() = SmartCareScanner(clockMs = { twoDaysLater })
 }

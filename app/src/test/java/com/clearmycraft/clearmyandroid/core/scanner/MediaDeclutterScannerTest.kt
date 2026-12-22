@@ -76,6 +76,24 @@ class MediaDeclutterScannerTest {
     }
 
     @Test
+    fun `copies that apps keep for themselves are not offered`() {
+        val root = tempFolder.newFolder("app_copies")
+        val payload = Random(7).nextBytes(8 * 1024)
+        listOf(
+            "Pictures/holiday.jpg",
+            "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/IMG-1.jpg",
+            "Pictures/.app_store/holiday.jpg"
+        ).forEach { path ->
+            File(root, path).apply {
+                parentFile.mkdirs()
+                writeBytes(payload)
+            }
+        }
+
+        assertTrue(MediaDeclutterScanner(minDuplicateBytes = 1024L).scanDuplicateItems(root).isEmpty())
+    }
+
+    @Test
     fun `detects oversized videos and aged screenshots`() {
         val root = tempFolder.newFolder("media_clutter")
         val movies = File(root, "Movies").apply { mkdirs() }

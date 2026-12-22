@@ -5,6 +5,7 @@ import com.clearmycraft.clearmyandroid.core.model.QuarantineEntry
 import com.clearmycraft.clearmyandroid.core.util.MiniJson
 import com.clearmycraft.clearmyandroid.localization.AppStrings
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -12,9 +13,13 @@ import java.util.UUID
  * Because Android lacks a universal Recycle Bin for non-media files, ClearMyAndroid moves
  * cleaned items into an app-private `.ClearMyTrash` folder with a JSON manifest so users can
  * restore any file in 1 tap or permanently empty the Trash when confident.
+ *
+ * A file in the Trash is never forgotten: if the manifest is damaged or misses a file, the file is
+ * listed again and restores into [recoveredFilesDir], because its original place is unknown.
  */
 class TrashQuarantineManager(
     val quarantineRoot: File,
+    private val recoveredFilesDir: File = File(quarantineRoot, "recovered"),
     private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
     private val lock = Any()
@@ -46,14 +51,15 @@ class TrashQuarantineManager(
 
             payloadsDir.mkdirs()
             val entryId = UUID.randomUUID().toString().replace("-", "").take(12)
-            val safeName = source.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "item" }
+            // The end of the name carries the extension. File names may not exceed 255 bytes.
+            val safeName = source.name.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(120).ifBlank { "item" }
             val quarantinedFileName = "${entryId}_$safeName"
             val destination = File(payloadsDir, quarantinedFileName)
 
             val computedSize = if (source.isDirectory) computeTreeSize(source) else source.length()
             val isDir = source.isDirectory
 
-            moveFileOrDirectory(source, destination)
+            val copied = renameOrCopy(source, destination)
 
             val catKey = categoryKeyOverride ?: item.category.name
             val entry = QuarantineEntry(
@@ -72,6 +78,10 @@ class TrashQuarantineManager(
             val current = readManifestLocked().toMutableList()
             current.add(entry)
             writeManifestLocked(current)
+            // Only now, with a full copy on record, may the original go.
+            if (copied) {
+                check(source.deleteRecursively()) { "Failed to remove original after copy: ${source.path}" }
+            }
             entry
         }
     }
@@ -100,8 +110,9 @@ class TrashQuarantineManager(
                 )
             }
 
-            moveFileOrDirectory(quarantinedPayload, finalTarget)
+            val copied = renameOrCopy(quarantinedPayload, finalTarget)
             current.removeAt(index)
+            if (copied) quarantinedPayload.deleteRecursively()
             writeManifestLocked(current)
             finalTarget
         }
@@ -111,37 +122,30 @@ class TrashQuarantineManager(
         val current = readManifestLocked().toMutableList()
         val index = current.indexOfFirst { it.id == entryId }
         if (index < 0) return false
-        val entry = current.removeAt(index)
-        val payload = File(payloadsDir, entry.quarantinedFileName)
-        if (payload.exists()) {
-            payload.deleteRecursively()
-        }
+        val payload = File(payloadsDir, current[index].quarantinedFileName)
+        if (payload.exists() && !payload.deleteRecursively()) return false
+        current.removeAt(index)
         writeManifestLocked(current)
         true
     }
 
     fun emptyTrash(): Long = synchronized(lock) {
-        val current = readManifestLocked()
-        val freed = current.sumOf { it.sizeBytes }
-        if (payloadsDir.exists()) {
-            payloadsDir.listFiles()?.forEach { it.deleteRecursively() }
+        val (deleted, kept) = readManifestLocked().partition { entry ->
+            val payload = File(payloadsDir, entry.quarantinedFileName)
+            !payload.exists() || payload.deleteRecursively()
         }
-        writeManifestLocked(emptyList())
-        freed
+        writeManifestLocked(kept)
+        deleted.sumOf { it.sizeBytes }
     }
 
-    private fun moveFileOrDirectory(source: File, target: File) {
+    /** Returns true when [target] is a copy and [source] still has to be deleted. */
+    private fun renameOrCopy(source: File, target: File): Boolean {
         target.parentFile?.mkdirs()
-        if (source.renameTo(target)) {
-            return
-        }
-        if (source.isDirectory) {
-            source.copyRecursively(target, overwrite = true)
-            check(source.deleteRecursively()) { "Failed to remove original directory after copy: ${source.path}" }
-        } else {
-            source.copyTo(target, overwrite = true)
-            check(source.delete()) { "Failed to remove original file after copy: ${source.path}" }
-        }
+        if (source.renameTo(target)) return false
+        val complete = runCatching { source.copyRecursively(target, overwrite = true) }
+        if (complete.getOrDefault(false) && computeTreeSize(target) == computeTreeSize(source)) return true
+        target.deleteRecursively()
+        throw complete.exceptionOrNull() ?: IOException("Incomplete copy: ${source.path}")
     }
 
     private fun computeTreeSize(file: File): Long {
@@ -151,6 +155,28 @@ class TrashQuarantineManager(
     }
 
     private fun readManifestLocked(): List<QuarantineEntry> {
+        val listed = readListedEntries()
+        val known = listed.mapTo(hashSetOf()) { it.quarantinedFileName }
+        val unlisted = payloadsDir.listFiles().orEmpty().filter { it.name !in known }
+        return listed + unlisted.map(::recoveredEntry)
+    }
+
+    private fun recoveredEntry(payload: File): QuarantineEntry {
+        val name = payload.name.substringAfter('_', payload.name)
+        return QuarantineEntry(
+            id = payload.name.substringBefore('_'),
+            quarantinedFileName = payload.name,
+            originalPath = File(recoveredFilesDir, name).absolutePath,
+            title = name,
+            categoryName = "Recovered",
+            sizeBytes = computeTreeSize(payload),
+            quarantinedAtEpochMs = payload.lastModified(),
+            isDirectory = payload.isDirectory,
+            categoryKey = "RECOVERED"
+        )
+    }
+
+    private fun readListedEntries(): List<QuarantineEntry> {
         if (!manifestFile.exists()) return emptyList()
         return runCatching {
             MiniJson.decodeObjectList(manifestFile.readText(Charsets.UTF_8)).mapNotNull { map ->
@@ -170,6 +196,11 @@ class TrashQuarantineManager(
                     squeezeOriginalFileName = map["squeezeOriginalFileName"]?.takeIf { it.isNotBlank() },
                     leftoverAppLabel = map["leftoverAppLabel"]?.takeIf { it.isNotBlank() }
                 )
+            }
+        }.onFailure { problem ->
+            // Kept for a look at the original places; the files themselves are listed as recovered.
+            if (problem is IllegalArgumentException) {
+                manifestFile.renameTo(File(quarantineRoot, "manifest.damaged.json"))
             }
         }.getOrDefault(emptyList())
     }
