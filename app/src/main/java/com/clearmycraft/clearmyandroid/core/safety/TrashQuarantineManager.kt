@@ -50,6 +50,8 @@ class TrashQuarantineManager(
             require(source.exists()) { "Source path no longer exists: ${item.path}" }
 
             payloadsDir.mkdirs()
+            // Read before the move: afterwards the new payload would count as one without an entry.
+            val current = readManifestLocked().toMutableList()
             val entryId = UUID.randomUUID().toString().replace("-", "").take(12)
             // The end of the name carries the extension. File names may not exceed 255 bytes.
             val safeName = source.name.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(120).ifBlank { "item" }
@@ -75,7 +77,6 @@ class TrashQuarantineManager(
                 squeezeOriginalFileName = squeezeOriginalFileName
             ).relocalize(strings)
 
-            val current = readManifestLocked().toMutableList()
             current.add(entry)
             writeManifestLocked(current)
             // Only now, with a full copy on record, may the original go.
