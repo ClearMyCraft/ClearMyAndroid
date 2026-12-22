@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Added
 - The app asks before it moves items to the Trash and before it deletes a single Trash item for good.
 - The buttons that stop a website's notifications are now recognized in all six languages, not only English.

@@ -9,11 +9,11 @@ plugins {
 
 val appVersionName: String = System.getenv("APP_VERSION_NAME")
     ?.takeIf { it.isNotBlank() }
-    ?: "0.3.0"
+    ?: "0.4.0"
 
 val appVersionCode: Int = System.getenv("APP_VERSION_CODE")
     ?.toIntOrNull()
-    ?: 3
+    ?: 4
 
 // Release signing comes only from secrets: environment variables (CI) or a local,
 // gitignored keystore.properties at the repository root. There is deliberately no
