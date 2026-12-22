@@ -25,7 +25,7 @@
 
 </div>
 
-**ClearMyAndroid** is a free, open-source Android storage cleaner, scam push-notification & pop-up shield, photo declutterer, and Space Lens drive map written natively in Kotlin and Jetpack Compose (~1.7 MB APK for Android 8.0–16).
+**ClearMyAndroid** is a free, open-source Android storage cleaner, scam push-notification & pop-up shield, photo declutterer, and Space Lens drive map written natively in Kotlin and Jetpack Compose for Android 8.0 and later.
 
 - **Provably offline** — Declares zero `INTERNET` or network permissions (checked automatically on every CI build). It literally cannot phone home, show ads, or upload data.
 - **Nothing hidden** — Every item shows its path and why it is listed, and the app asks before it moves anything.
